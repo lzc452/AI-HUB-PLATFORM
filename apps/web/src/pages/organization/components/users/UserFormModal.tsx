@@ -1,7 +1,7 @@
 import { Button, Form, Input, Modal, Select } from "antd";
 import { useEffect, useState } from "react";
 
-import { listEmployeeRoles } from "../../../../../modules/auth/auth.client";
+import { listEmployeeRoles } from "../../../../modules/auth/auth.client";
 import type { UserTableRow } from "../constants";
 
 interface UserFormModalProps {
@@ -72,7 +72,7 @@ export function UserFormModal({
         if (cancelled) return;
         form.setFieldValue(
           "roleCodes",
-          roles.map((role) => role.roleCode),
+          roles.map((role: { roleCode: string }) => role.roleCode),
         );
       })
       .catch(() => {

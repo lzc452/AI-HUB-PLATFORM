@@ -13,10 +13,9 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(enableHttps ? [basicSsl()] : [])],
   // 生产构建剥离 console/debugger，避免日志泄露内部路径、参数与用户数据到浏览器。
   // 开发/测试保留 console 便于调试。
-  esbuild:
-    mode === "production"
-      ? { drop: ["console", "debugger"] }
-      : undefined,
+  ...(mode === "production"
+    ? { esbuild: { drop: ["console", "debugger"] as Array<"console" | "debugger"> } }
+    : {}),
   server: {
     host: true,
     proxy: {
