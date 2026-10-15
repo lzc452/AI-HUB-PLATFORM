@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   getSyncConfig,
+  getSyncOverview,
   listSyncRuns,
 } from "../../../../../modules/auth/auth.client";
 import type {
@@ -28,8 +29,13 @@ interface SyncRowsResult {
 export function useSyncRows() {
   return useQuery<SyncRowsResult, Error>({
     queryFn: async () => {
-      const runs = await listSyncRuns(20);
-      const config = await getSyncConfig();
+      // B4：overview 一次返回 config + 最近 5 次运行，用于健康度/成功率概览卡；
+      // listSyncRuns(20) 仍单独拉，用于完整日志与任务列表。
+      const [runs, overview] = await Promise.all([
+        listSyncRuns(20),
+        getSyncOverview(),
+      ]);
+      const config = overview.config ?? (await getSyncConfig());
       const now = Date.now();
       const todayRuns = runs.filter(
         (run) => now - new Date(run.startedAt).getTime() < 24 * 60 * 60 * 1000,
@@ -42,7 +48,13 @@ export function useSyncRows() {
         (run) => run.status !== "completed" && run.status !== "failed",
       ).length;
       const latestFullSync = runs.find((run) => run.mode === "daily");
+      // 用 overview.recentRuns（后端最近 5 次）算成功率，避免被历史长尾稀释。
+      const recentTotal = overview.recentRuns.length;
+      const recentSuccess = overview.recentRuns.filter(
+        (run) => run.status === "completed",
+      ).length;
       return {
+        // 后端 overview 暂未返回 alerts 字段；保持空数组，组件显示空状态而非假数据。
         alerts: [] as SyncAlertSummary[],
         config: {
           dataSource: {
@@ -87,8 +99,8 @@ export function useSyncRows() {
           latestFullSyncTime: latestFullSync?.startedAt ?? "—",
           latestFullSyncTrendMinutes: 0,
           pendingExceptionCount: failedRuns,
-          successRate: runs.length
-            ? `${Math.round((successfulRuns / runs.length) * 100)}%`
+          successRate: recentTotal
+            ? `${Math.round((recentSuccess / recentTotal) * 100)}%`
             : "—",
           successRateTrend: 0,
           todayTaskCount: todayRuns.length,

@@ -494,6 +494,16 @@ export function getSyncConfig(): Promise<SyncConfigRecord | null> {
   return apiFetch<SyncConfigRecord | null>("/internal/identity/sync/config");
 }
 
+export interface SyncOverviewResult {
+  config: SyncConfigRecord | null;
+  recentRuns: SyncRunRecord[];
+}
+
+/** 组织同步健康度概览（B4）：一次返回 config + 最近 5 次运行，用于概览卡片。 */
+export function getSyncOverview(): Promise<SyncOverviewResult> {
+  return apiFetch<SyncOverviewResult>("/internal/identity/sync/overview");
+}
+
 export function updateSyncConfig(input: {
   enabled?: boolean;
   schedule?: string | null;
