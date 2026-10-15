@@ -322,6 +322,21 @@ export function assignEmployeeRoles(
   );
 }
 
+export interface EmployeeRoleRecord {
+  roleId: string;
+  roleCode: string;
+  name: string;
+}
+
+/** 拉取某员工当前已分配的角色列表（用于编辑弹窗回显，避免靠 roleNames 字符串匹配）。 */
+export function listEmployeeRoles(
+  employeeId: string,
+): Promise<EmployeeRoleRecord[]> {
+  return apiFetch<EmployeeRoleRecord[]>(
+    `/internal/identity/employees/${encodeURIComponent(employeeId)}/roles`,
+  );
+}
+
 export function createDepartment(input: {
   departmentId?: string;
   name: string;

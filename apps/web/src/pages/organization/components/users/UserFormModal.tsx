@@ -1,6 +1,7 @@
 import { Button, Form, Input, Modal, Select } from "antd";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
+import { listEmployeeRoles } from "../../../../../modules/auth/auth.client";
 import type { UserTableRow } from "../constants";
 
 interface UserFormModalProps {
@@ -39,6 +40,7 @@ export function UserFormModal({
   onSubmit,
 }: UserFormModalProps) {
   const [form] = Form.useForm();
+  const [rolesLoading, setRolesLoading] = useState(false);
   const isView = mode === "view";
   const isCreate = mode === "create";
 
@@ -50,15 +52,38 @@ export function UserFormModal({
       return;
     }
     if (row === undefined || row === null) return;
+    // 先按列表行数据回填基本字段；roleCodes 先用 row.roleNames 匹配的兜底值，
+    // 再异步拉 GET /employees/:id/roles 拿权威 roleCode 列表覆盖，避免靠
+    // 中文角色名匹配 roleOptions 时改名/多语言导致回显错位。
+    const fallbackRoleCodes = roleOptions
+      .filter((role) => row.roleNames?.includes(role.label))
+      .map((role) => role.value);
     form.setFieldsValue({
       employeeId: row.employeeId,
       displayName: row.displayName,
       primaryDepartmentId: row.primaryDepartmentId,
-      roleCodes: roleOptions
-        .filter((role) => row.roleNames?.includes(role.label))
-        .map((role) => role.value),
+      roleCodes: fallbackRoleCodes,
       status: row.status,
     });
+    let cancelled = false;
+    setRolesLoading(true);
+    listEmployeeRoles(row.employeeId)
+      .then((roles) => {
+        if (cancelled) return;
+        form.setFieldValue(
+          "roleCodes",
+          roles.map((role) => role.roleCode),
+        );
+      })
+      .catch(() => {
+        // 拉取失败时保留兜底值，不阻塞编辑弹窗。
+      })
+      .finally(() => {
+        if (!cancelled) setRolesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [form, mode, open, roleOptions, row]);
 
   const handleOk = async () => {
@@ -69,7 +94,7 @@ export function UserFormModal({
   return (
     <Modal
       className={isView ? "readonly-form" : ""}
-      confirmLoading={loading}
+      confirmLoading={loading || (rolesLoading && !isCreate)}
       footer={
         isView
           ? null
