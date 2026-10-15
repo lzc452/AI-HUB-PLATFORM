@@ -89,3 +89,16 @@ export function createAnalyticsExport(
     method: "POST",
   });
 }
+
+/**
+ * 标记导出文件已被下载。后端同步返回导出结果（rows），
+ * 前端拿到 rows 生成 CSV 并触发浏览器下载后调用本接口记账。
+ */
+export async function markAnalyticsExportDownloaded(
+  exportId: string,
+): Promise<void> {
+  await apiFetch<{ downloaded: boolean; exportId: string }>(
+    `/internal/analytics/exports/${encodeURIComponent(exportId)}/download`,
+    { method: "POST" },
+  );
+}

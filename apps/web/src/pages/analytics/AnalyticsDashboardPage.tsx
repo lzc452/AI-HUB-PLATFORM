@@ -6,6 +6,7 @@ import { aiHubTheme } from "@ai-hub/ui";
 import {
   createAnalyticsExport,
   DASHBOARD_PERMISSIONS,
+  markAnalyticsExportDownloaded,
   type AnalyticsDateRange,
   type DashboardKey,
 } from "../../modules/analytics/analytics.client";
@@ -152,6 +153,8 @@ export default function AnalyticsDashboardPage() {
       anchor.download = `analytics-${target}-${range.from}-${range.to}.csv`;
       anchor.click();
       URL.revokeObjectURL(url);
+      // 下载触发后异步标记已下载，失败不阻塞用户
+      void markAnalyticsExportDownloaded(result.exportId).catch(() => {});
       showSuccessMessage("分析数据已导出");
     } catch (error) {
       showErrorMessage(error, "分析数据导出失败");
