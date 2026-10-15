@@ -472,17 +472,31 @@ export class ApplicationService {
     }
 
     return this.repository.withTransaction(async (repository) => {
-      const version = await repository.createVersion({
-        applicationVersionId: randomUUID(),
-        applicationId,
-        version: input.version,
-        changelog: input.changelog,
-        artifactKey: input.artifactKey,
-        artifactSha256: input.artifactSha256,
-        artifactSignature: input.artifactSignature,
-        scanStatus: verifiedUpload.scanStatus,
-        createdByEmployeeId: actor.employeeId,
-      });
+      let version: ApplicationVersionRecord;
+      try {
+        version = await repository.createVersion({
+          applicationVersionId: randomUUID(),
+          applicationId,
+          version: input.version,
+          changelog: input.changelog,
+          artifactKey: input.artifactKey,
+          artifactSha256: input.artifactSha256,
+          artifactSignature: input.artifactSignature,
+          scanStatus: verifiedUpload.scanStatus,
+          createdByEmployeeId: actor.employeeId,
+        });
+      } catch (error: unknown) {
+        // 并发创建同一 version 时，前面 listVersions 预检会同时通过，DB 唯一索引
+        // 兜底抛 23505；这里转成业务错误，避免直接 500。
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          (error as { code?: unknown }).code === "23505"
+        ) {
+          throw new Error("VERSION_ALREADY_EXISTS");
+        }
+        throw error;
+      }
       await this.recordArtifactValidationChecks(
         repository,
         version.applicationVersionId,
