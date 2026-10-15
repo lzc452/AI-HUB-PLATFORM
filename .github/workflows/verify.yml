@@ -47,6 +47,16 @@ jobs:
       TEST_DATABASE_URL: postgres://ai_hub:ai_hub_test@localhost:5432/ai_hub_test
     steps:
       - uses: actions/checkout@v7
+        with:
+          # gitleaks 需要完整历史才能做增量扫描。
+          fetch-depth: 0
+      - name: Secret scanning (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Dependency review (PR)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
       - uses: actions/setup-node@v6
         with:
           node-version: 24.15.0
