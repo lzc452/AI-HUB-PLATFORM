@@ -8,5 +8,8 @@ route:
 receivers:
   - name: oncall-prod
     webhook_configs:
-      - url: https://alerts.internal.example/ai-hub
+      # 实际 webhook 地址由部署时环境变量 ALERTMANAGER_WEBHOOK_URL 注入
+      # （ops 在部署脚本里 envsubst 或挂载模板生成最终配置）。
+      # 不再硬编码示例域名，避免漏改时告警发到不存在的地址。
+      - url: ${ALERTMANAGER_WEBHOOK_URL}
         send_resolved: true

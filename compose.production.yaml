@@ -90,6 +90,14 @@ services:
       - garage-metadata:/var/lib/garage/meta
       - garage-data:/var/lib/garage/data
       - ${GARAGE_CONFIG_FILE:?GARAGE_CONFIG_FILE is required}:/etc/garage.toml:ro
+    healthcheck:
+      # garage admin token 从 secret 文件读取（GARAGE_ADMIN_TOKEN_FILE），
+      # status 会连本地 RPC 端口；非零退出即视为不健康。
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     networks: [application]
 
   clamav:
@@ -99,6 +107,14 @@ services:
     logging: *default-logging
     volumes:
       - clamav-definitions:/var/lib/clamav
+    healthcheck:
+      # clamdscan --ping 发 PING 到本地 clamd，期望 PONG。首次启动要加载病毒库，
+      # start_period 留 60s。
+      test: ["CMD", "clamdscan", "--ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     networks: [application]
 
   api:
