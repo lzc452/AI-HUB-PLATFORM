@@ -8,13 +8,26 @@ import { defineConfig } from "vitest/config";
 // 仅在显式设置 VITE_DEV_HTTPS=1 时启用，避免影响 docker 开发流（nginx 以 HTTP 反代 web）。
 const enableHttps = process.env.VITE_DEV_HTTPS === "1";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "/console/",
   plugins: [react(), tailwindcss(), ...(enableHttps ? [basicSsl()] : [])],
+  // 生产构建剥离 console/debugger，避免日志泄露内部路径、参数与用户数据到浏览器。
+  // 开发/测试保留 console 便于调试。
+  esbuild:
+    mode === "production"
+      ? { drop: ["console", "debugger"] }
+      : undefined,
   server: {
     host: true,
     proxy: {
       "/internal": "http://localhost:3001",
+    },
+  },
+  build: {
+    // 单页应用只有 index.html 一个入口；src/preview/ 下的预览组件不被
+    // main.tsx 引用，不会进入产物。显式声明 input 防止误加多余入口。
+    rollupOptions: {
+      input: fileURLToPath(new URL("./index.html", import.meta.url)),
     },
   },
   test: {
