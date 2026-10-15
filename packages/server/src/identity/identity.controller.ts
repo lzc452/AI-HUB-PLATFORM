@@ -984,10 +984,12 @@ export class IdentityController {
   }
 
   private clearSessionCookies(res: Response): void {
-    const flags = "Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
+    // 清理时的属性必须与种下时一致（含 Secure），否则浏览器不会覆盖旧 Cookie，
+    // 登出后旧会话 Cookie 仍残留在客户端。
+    const flags = buildSessionCookieAttributes(shouldSecureSessionCookie());
     res.setHeader("Set-Cookie", [
-      `aihub_sid=; ${flags}`,
-      `aihub_eid=; ${flags}`,
+      `aihub_sid=; ${flags}; Max-Age=0`,
+      `aihub_eid=; ${flags}; Max-Age=0`,
     ]);
   }
 

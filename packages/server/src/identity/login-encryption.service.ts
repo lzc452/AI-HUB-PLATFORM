@@ -110,12 +110,11 @@ export class LoginEncryptionService {
 
   async decryptEnvelope(
     envelope: EncryptedLoginEnvelope,
-    expectedNonce: string,
   ): Promise<DecryptedLoginPayload> {
-    if (envelope.nonce !== expectedNonce) {
-      throw new Error("LOGIN_CHALLENGE_EXPIRED");
-    }
-
+    // nonce 的有效性由调用方（IdentityService.loginWithEncryptedPassword）在
+    // challengeStore.consume 阶段校验：nonceHash 不存在或已消费即抛
+    // LOGIN_REPLAY_DETECTED。此处不再重复比较 envelope.nonce，避免「把
+    // envelope.nonce 当 expectedNonce 传入」的自比较死代码。
     if (envelope.keyId !== this.keyId) {
       throw new Error("LOGIN_ENCRYPTION_INVALID_ENVELOPE");
     }

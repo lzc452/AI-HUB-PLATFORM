@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from "vitest";
+﻿import { describe, expect, it, beforeAll } from "vitest";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { LoginEncryptionService } from "./login-encryption.service.js";
 
@@ -118,7 +118,7 @@ describe("LoginEncryptionService", () => {
       nonce: challenge.nonce,
     });
 
-    const result = await service.decryptEnvelope(envelope, challenge.nonce);
+    const result = await service.decryptEnvelope(envelope);
     expect(result).toEqual({
       employeeId: "E001",
       password: "Correct-123",
@@ -142,7 +142,7 @@ describe("LoginEncryptionService", () => {
       encryptedPayload: envelope.encryptedPayload + "X",
     };
     await expect(
-      service.decryptEnvelope(tampered, challenge.nonce),
+      service.decryptEnvelope(tampered),
     ).rejects.toThrow("LOGIN_ENCRYPTION_DECRYPTION_FAILED");
   });
 
@@ -159,7 +159,7 @@ describe("LoginEncryptionService", () => {
 
     const tampered = { ...envelope, aad: envelope.aad + "X" };
     await expect(
-      service.decryptEnvelope(tampered, challenge.nonce),
+      service.decryptEnvelope(tampered),
     ).rejects.toThrow("LOGIN_ENCRYPTION_DECRYPTION_FAILED");
   });
 
@@ -176,24 +176,8 @@ describe("LoginEncryptionService", () => {
 
     const tampered = { ...envelope, keyId: "wrong-key-id" };
     await expect(
-      service.decryptEnvelope(tampered, challenge.nonce),
+      service.decryptEnvelope(tampered),
     ).rejects.toThrow("LOGIN_ENCRYPTION_INVALID_ENVELOPE");
-  });
-
-  it("rejects wrong nonce in envelope", async () => {
-    const challenge = service.createChallenge();
-    const envelope = await encryptAndWrap(
-      JSON.stringify({ employeeId: "E001", password: "p", deviceLabel: "b" }),
-      {
-        jwk: challenge.jwk as unknown as JsonWebKey,
-        keyId: challenge.keyId,
-        nonce: challenge.nonce,
-      },
-    );
-
-    await expect(
-      service.decryptEnvelope(envelope, "wrong-nonce-value"),
-    ).rejects.toThrow("LOGIN_CHALLENGE_EXPIRED");
   });
 
   // fromPem 此前没有任何单测覆盖，导致「以 extractable:false 导入私钥后
@@ -235,7 +219,7 @@ describe("LoginEncryptionService", () => {
         nonce: challenge.nonce,
       });
 
-      expect(await fromPem.decryptEnvelope(envelope, challenge.nonce)).toEqual({
+      expect(await fromPem.decryptEnvelope(envelope)).toEqual({
         employeeId: "E001",
         password: "p",
         deviceLabel: "b",

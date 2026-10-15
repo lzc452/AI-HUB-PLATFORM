@@ -1476,10 +1476,7 @@ export class IdentityService {
       throw new Error("LOGIN_REPLAY_DETECTED");
     }
 
-    const payload = await this.encryption.decryptEnvelope(
-      envelope,
-      envelope.nonce,
-    );
+    const payload = await this.encryption.decryptEnvelope(envelope);
 
     // 账号维度限流（规格 §5.1）：解密成功（已归属账号）后、密码校验前计数。
     // IP 维度由 HTTP 限流中间件负责；此处防御跨 IP 的分布式口令猜测。
