@@ -2,6 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IdentityService } from "./identity.service.js";
 import type { IdentityRepository, LoginResult } from "./identity.types.js";
 import type { DingTalkApiPort } from "./dingtalk-api.client.js";
+import {
+  buildSessionCookieAttributes,
+  shouldSecureSessionCookie,
+} from "./session-cookie.js";
 
 const SSO_TTL_MS = 10 * 60 * 1000; // 10 minutes for OAuth flow
 const HANDOFF_TTL_MS = 2 * 60 * 1000; // 2 minutes for handoff cookie
@@ -78,8 +82,8 @@ export class DingTalkSsoService {
 
     return {
       redirectUrl: redirectUrl.toString(),
-      browserBindingCookie: `dingtalk_binding=${browserBinding}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SSO_TTL_MS / 1000}`,
-      stateCookie: `dingtalk_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SSO_TTL_MS / 1000}`,
+      browserBindingCookie: `dingtalk_binding=${browserBinding}; ${buildSessionCookieAttributes(shouldSecureSessionCookie())}; Max-Age=${SSO_TTL_MS / 1000}`,
+      stateCookie: `dingtalk_state=${state}; ${buildSessionCookieAttributes(shouldSecureSessionCookie())}; Max-Age=${SSO_TTL_MS / 1000}`,
     };
   }
 

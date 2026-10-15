@@ -902,7 +902,7 @@ export class IdentityController {
 
       res.setHeader(
         "Set-Cookie",
-        `dingtalk_handoff=${result.handoffToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=120`,
+        `dingtalk_handoff=${result.handoffToken}; ${buildSessionCookieAttributes(shouldSecureSessionCookie())}; Max-Age=120`,
       );
       res.redirect(result.returnTo);
     } catch {
@@ -937,7 +937,7 @@ export class IdentityController {
     try {
       const result = await this.dingtalkSso.completeSso(handoffToken);
       res.setHeader("Set-Cookie", [
-        "dingtalk_handoff=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+        `dingtalk_handoff=; ${buildSessionCookieAttributes(shouldSecureSessionCookie())}; Max-Age=0`,
         ...this.sessionCookieHeaders(result.session, result.actor.employeeId),
       ]);
       return result;
