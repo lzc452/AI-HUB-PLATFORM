@@ -317,21 +317,21 @@ export function ApplicationAdminPage({
               >
                 下架
               </Button>
-              <Button
-                disabled={application?.status !== "withdrawn" || !canPublish}
-                onClick={handleArchive}
-                title={
-                  application?.status !== "withdrawn"
-                    ? "仅已下架应用可归档"
-                    : !canPublish
-                      ? "需要发布权限"
+              {canPublish ? (
+                <Button
+                  disabled={application?.status !== "withdrawn"}
+                  onClick={handleArchive}
+                  title={
+                    application?.status !== "withdrawn"
+                      ? "仅已下架应用可归档"
                       : "归档后不可恢复"
-                }
-                variant="outlined"
-                color="orange"
-              >
-                归档
-              </Button>
+                  }
+                  variant="outlined"
+                  color="orange"
+                >
+                  归档
+                </Button>
+              ) : null}
               <Button
                 disabled={!isOwner && !canManageApps}
                 onClick={() => {
