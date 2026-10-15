@@ -3,7 +3,7 @@ import { Button, Tabs } from "antd";
 import { useMemo, useState } from "react";
 
 import { EmptyBlock } from "../../components/common";
-import { useAuditExport, useSecurityAuditLogs } from "../../modules/security";
+import { useAuditExport, useSecurityAuditLogs, type SecurityAuditQueryInput } from "../../modules/security";
 import { showErrorMessage, showSuccessMessage } from "../../shared/ui/message";
 
 import { AuditFilterBar } from "./components/AuditFilterBar";
@@ -13,7 +13,6 @@ import {
   createDefaultFilters,
   type AuditFilterValue,
 } from "./components/constants";
-import { useAuditLogRows } from "./components/hooks/useAuditLogRows";
 import { SecurityOverviewCard } from "./components/SecurityOverviewCard";
 
 /** 非审计页签占位（设计图仅给出审计日志页签内容）。 */
@@ -25,41 +24,51 @@ const PLACEHOLDER_TABS = [
 
 /**
  * 系统安全页容器：唯一的数据获取与状态持有位置。
- * 持有 activeTab、筛选状态（单一对象）与选中行；
- * 子组件纯展示，通过 onChange(patch) / onSelect 回传增量。
+ * 筛选与分页全部透传到后端，前端不再做本地过滤。
  */
 export default function SecurityPage() {
   const [activeTab, setActiveTab] = useState<string>("audit");
   const [filters, setFilters] =
     useState<AuditFilterValue>(createDefaultFilters);
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
-  const { data, isPending } = useSecurityAuditLogs();
+  // 把页面筛选映射成后端 query 参数。undefined 字段在 client 端构建 query
+  // string 时会被跳过，因此这里直接保留 undefined 即可。
+  const queryInput = useMemo<SecurityAuditQueryInput>(() => {
+    const keyword = filters.searchText.trim();
+    return {
+      page,
+      pageSize,
+      ...(keyword ? { keyword } : {}),
+      ...(filters.module ? { module: filters.module } : {}),
+      ...(filters.actionType ? { action: filters.actionType } : {}),
+      ...(filters.operator ? { actor: filters.operator } : {}),
+      ...(filters.range?.[0] ? { from: filters.range[0].toISOString() } : {}),
+      ...(filters.range?.[1] ? { to: filters.range[1].toISOString() } : {}),
+    };
+  }, [page, pageSize, filters]);
+
+  const { data, isPending } = useSecurityAuditLogs(queryInput);
   const auditExport = useAuditExport();
-  const allRows = useMemo(() => data ?? [], [data]);
-  const filteredRows = useAuditLogRows(allRows, filters);
+
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const total = data?.total ?? 0;
 
   // 默认选中首行（设计图第 1 行高亮），点击行后切换联动右栏详情
   const effectiveSelectedTraceId =
-    selectedTraceId ?? allRows[0]?.traceId ?? null;
+    selectedTraceId ?? rows[0]?.traceId ?? null;
   const selectedRow = useMemo(
-    () =>
-      allRows.find((row) => row.traceId === effectiveSelectedTraceId) ?? null,
-    [allRows, effectiveSelectedTraceId],
+    () => rows.find((row) => row.traceId === effectiveSelectedTraceId) ?? null,
+    [rows, effectiveSelectedTraceId],
   );
 
-  const actionTypeOptions = useMemo(
-    () => [...new Set(allRows.map((row) => row.actionType))],
-    [allRows],
-  );
-  const operatorOptions = useMemo(
-    () => [...new Set(allRows.map((row) => row.operatorName))],
-    [allRows],
-  );
-  const moduleOptions = useMemo(
-    () => [...new Set(allRows.map((row) => row.module))],
-    [allRows],
-  );
+  // 筛选/分页变化时回到第一页
+  const handleFilterChange = (patch: Partial<AuditFilterValue>) => {
+    setPage(1);
+    setFilters((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleExport = async () => {
     try {
@@ -90,14 +99,9 @@ export default function SecurityPage() {
               <div className="space-y-2">
                 <div className="rounded-xl border border-solid border-[#d9d9d9] bg-white p-2">
                   <AuditFilterBar
-                    actionTypeOptions={actionTypeOptions}
-                    exporting={exportStatus.phase === "polling"}
-                    moduleOptions={moduleOptions}
-                    onChange={(patch) =>
-                      setFilters((prev) => ({ ...prev, ...patch }))
-                    }
+                    onChange={handleFilterChange}
                     onExport={handleExport}
-                    operatorOptions={operatorOptions}
+                    exporting={exportStatus.phase === "polling"}
                     value={filters}
                   />
                   {exportStatus.phase !== "idle" && (
@@ -150,13 +154,20 @@ export default function SecurityPage() {
                     <AuditLogTable
                       loading={isPending}
                       onSelect={setSelectedTraceId}
-                      rows={filteredRows}
+                      rows={rows}
                       selectedTraceId={effectiveSelectedTraceId}
+                      page={page}
+                      pageSize={pageSize}
+                      total={total}
+                      onPageChange={(p, ps) => {
+                        setPage(p);
+                        setPageSize(ps);
+                      }}
                     />
                   </div>
                   <div className="w-full space-y-2 lg:w-[460px] lg:shrink-0">
                     <AuditLogDetail loading={isPending} row={selectedRow} />
-                    <SecurityOverviewCard rows={allRows} />
+                    <SecurityOverviewCard rows={rows} />
                   </div>
                 </div>
               </div>

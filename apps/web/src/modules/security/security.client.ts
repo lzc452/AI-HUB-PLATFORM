@@ -54,13 +54,50 @@ export interface SecurityAuditPage {
 }
 
 /**
- * 获取审计日志列表（后端分页，V1 拉取最近 200 条，本地过滤继续生效）。
+ * 审计日志列表查询参数（全部透传到后端 /internal/security/audit-logs）。
+ * 后端分页：page 从 1 开始，pageSize 默认 50，最大 200。
  */
-export function fetchSecurityAuditLogs(): Promise<AuditLogRow[]> {
-  return apiFetch<SecurityAuditPage>(
-    "/internal/security/audit-logs?page=1&pageSize=200",
-  ).then((page) =>
-    page.items.map((event) => ({
+export interface SecurityAuditQueryInput {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  module?: string;
+  action?: string;
+  /** 操作员工号（对应后端 actor）。 */
+  actor?: string;
+  /** 结果（success/failure）。 */
+  result?: string;
+  from?: string;
+  to?: string;
+}
+
+function buildAuditQueryString(input: SecurityAuditQueryInput): string {
+  const params = new URLSearchParams();
+  if (input.page !== undefined) params.set("page", String(input.page));
+  if (input.pageSize !== undefined) params.set("pageSize", String(input.pageSize));
+  if (input.keyword) params.set("keyword", input.keyword);
+  if (input.module) params.set("module", input.module);
+  if (input.action) params.set("action", input.action);
+  if (input.actor) params.set("actor", input.actor);
+  if (input.result) params.set("result", input.result);
+  if (input.from) params.set("from", input.from);
+  if (input.to) params.set("to", input.to);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+/**
+ * 获取审计日志列表（后端分页）。返回当前页行与 total，前端不再做本地过滤。
+ */
+export async function fetchSecurityAuditLogs(
+  input: SecurityAuditQueryInput = {},
+): Promise<{ rows: AuditLogRow[]; total: number }> {
+  const page = await apiFetch<SecurityAuditPage>(
+    `/internal/security/audit-logs${buildAuditQueryString(input)}`,
+  );
+  return {
+    total: page.total,
+    rows: page.items.map((event) => ({
       actionType: event.action,
       detail: {
         auditNote: "审计事件已由后端记录。",
@@ -88,7 +125,7 @@ export function fetchSecurityAuditLogs(): Promise<AuditLogRow[]> {
       time: event.createdAt.replace("T", " ").replace(".000Z", ""),
       traceId: event.traceId ?? event.auditEventId,
     })),
-  );
+  };
 }
 
 /** 创建审计导出任务。 */

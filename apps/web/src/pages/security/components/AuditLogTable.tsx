@@ -11,17 +11,28 @@ interface AuditLogTableProps {
   onSelect: (traceId: string) => void;
   rows: AuditLogRow[];
   selectedTraceId: string | null;
+  /** 后端分页：当前页（从 1 开始）。 */
+  page: number;
+  /** 后端分页：每页条数。 */
+  pageSize: number;
+  /** 后端分页：总条数。 */
+  total: number;
+  /** 分页变化回调（page / pageSize）。 */
+  onPageChange: (page: number, pageSize: number) => void;
 }
 
 /**
- * 审计日志表格：紧凑密度 + 选中行联动右栏详情。
- * 数据源完全来自入参 rows，自身不派生、不变更。
+ * 审计日志表格：紧凑密度 + 选中行联动右栏详情 + 后端分页。
  */
 export function AuditLogTable({
   loading,
   onSelect,
   rows,
   selectedTraceId,
+  page,
+  pageSize,
+  total,
+  onPageChange,
 }: AuditLogTableProps) {
   const columns: TableColumnsType<AuditLogRow> = [
     {
@@ -90,11 +101,14 @@ export function AuditLogTable({
         onClick: () => onSelect(record.traceId),
       })}
       pagination={{
-        pageSize: 10,
-        pageSizeOptions: [10, 20, 50],
+        current: page,
+        pageSize,
+        total,
+        pageSizeOptions: [10, 20, 50, 100],
         showQuickJumper: true,
         showSizeChanger: true,
-        showTotal: (total) => `共 ${total} 条`,
+        showTotal: (t) => `共 ${t} 条`,
+        onChange: onPageChange,
       }}
       rowClassName={(record) =>
         record.traceId === selectedTraceId ? "security-row-selected" : ""

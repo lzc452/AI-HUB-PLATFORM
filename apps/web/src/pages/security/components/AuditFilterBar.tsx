@@ -11,12 +11,12 @@ import {
 const { RangePicker } = DatePicker;
 
 export interface AuditFilterBarProps {
-  /** 模块选项（由容器从数据派生）。 */
-  moduleOptions: string[];
-  /** 操作类型选项（由容器从数据派生）。 */
-  actionTypeOptions: string[];
-  /** 操作人选项（由容器从数据派生）。 */
-  operatorOptions: string[];
+  /** 模块选项（可选；后端分页后前端不再枚举，留空即无下拉项）。 */
+  moduleOptions?: string[];
+  /** 操作类型选项（可选）。 */
+  actionTypeOptions?: string[];
+  /** 操作人选项（可选）。 */
+  operatorOptions?: string[];
   /** 创建审计导出任务。 */
   onExport: () => void;
   /** 导出任务是否正在创建/处理中（导出按钮加载态）。 */
@@ -29,11 +29,11 @@ export interface AuditFilterBarProps {
 
 /** 审计日志筛选栏：纯受控展示组件，状态完全由 SecurityPage 持有。 */
 export function AuditFilterBar({
-  actionTypeOptions,
-  moduleOptions,
+  actionTypeOptions = [],
+  moduleOptions = [],
   onChange,
   onExport,
-  operatorOptions,
+  operatorOptions = [],
   exporting,
   value,
 }: AuditFilterBarProps) {

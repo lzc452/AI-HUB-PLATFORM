@@ -6,15 +6,17 @@ import {
   downloadAuditExport,
   fetchAuditExportStatus,
   fetchSecurityAuditLogs,
+  type SecurityAuditQueryInput,
 } from "./security.client";
 
 /**
- * 审计日志查询 hook，数据来自受保护的后端读模型。
+ * 审计日志查询 hook（后端分页）。
+ * queryKey 包含分页与筛选参数，参数变化时自动重新请求。
  */
-export function useSecurityAuditLogs() {
+export function useSecurityAuditLogs(input: SecurityAuditQueryInput) {
   return useQuery({
-    queryFn: fetchSecurityAuditLogs,
-    queryKey: ["security", "audit-logs"],
+    queryFn: () => fetchSecurityAuditLogs(input),
+    queryKey: ["security", "audit-logs", input],
   });
 }
 
