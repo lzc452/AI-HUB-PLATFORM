@@ -38,17 +38,6 @@ export function loginWithEnvelope(
   });
 }
 
-/** Legacy plaintext login (backward compatible, deprecated). */
-export function loginWithPassword(
-  employeeId: string,
-  password: string,
-): Promise<LoginResponse> {
-  return apiFetch<LoginResponse>("/internal/identity/login/password", {
-    method: "POST",
-    body: JSON.stringify({ employeeId, password }),
-  });
-}
-
 /** Start DingTalk SSO flow. Returns redirect URL. */
 export function startDingTalkSso(
   returnTo: string,
