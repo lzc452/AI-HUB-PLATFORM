@@ -56,7 +56,7 @@ function readPositiveInteger(
 export function resolvePoolOptions(
   env: NodeJS.ProcessEnv = process.env,
 ): DatabasePoolOptions {
-  return {
+  const options: DatabasePoolOptions = {
     max: readPositiveInteger(
       env.DATABASE_POOL_MAX,
       DATABASE_POOL_DEFAULTS.max,
@@ -78,6 +78,21 @@ export function resolvePoolOptions(
       "DATABASE_STATEMENT_TIMEOUT_MS",
     ),
   };
+
+  // 生产环境未显式配置 DATABASE_POOL_MAX 时，用默认值 10 往往偏小（尤其多副本
+  // 或 worker+api 共用一个 PG 实例时）。打 warn 提示运维按规格调大，避免静默
+  // 成为吞吐天花板。本地/测试环境不打，避免噪音。
+  if (
+    env.NODE_ENV === "production" &&
+    (env.DATABASE_POOL_MAX === undefined || env.DATABASE_POOL_MAX.trim() === "")
+  ) {
+    console.warn(
+      `[database] 未配置 DATABASE_POOL_MAX，使用默认值 ${DATABASE_POOL_DEFAULTS.max}；` +
+        `生产环境建议按副本数与 PG max_connections 显式调大。`,
+    );
+  }
+
+  return options;
 }
 
 /**
