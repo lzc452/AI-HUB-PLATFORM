@@ -255,6 +255,34 @@ async function bootstrap() {
           max: 120,
           keySource: "ip",
         },
+        // 上传类写端点：按 IP 维度限流，防止单 IP 批量刷占用存储/触发 ClamAV 扫描。
+        // 路径里的 :id 段是 uuid，用正则段数匹配，避免误伤其他路由。
+        {
+          matcher: (p, m) =>
+            m === "POST" &&
+            /^\/internal\/applications\/[^/]+\/(?:uploads|artifact-uploads)(?:\/[^/]+)?(?:\/complete)?$/.test(
+              p,
+            ),
+          windowMs: 60_000,
+          max: 10,
+          keySource: "ip",
+        },
+        {
+          matcher: (p, m) => m === "POST" && p === "/internal/demands/uploads",
+          windowMs: 60_000,
+          max: 10,
+          keySource: "ip",
+        },
+        {
+          matcher: (p, m) =>
+            m === "POST" &&
+            /^\/internal\/applications\/[^/]+\/assets(?:\/[^/]+)?(?:\/scan)?$/.test(
+              p,
+            ),
+          windowMs: 60_000,
+          max: 10,
+          keySource: "ip",
+        },
       ],
     }),
   );
