@@ -11,6 +11,7 @@ if (existsSync(envPath)) processWithEnvLoader.loadEnvFile?.(envPath);
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import helmet from "helmet";
 import { parseRuntimeConfig } from "@ai-hub/config";
 import { createDatabase } from "@ai-hub/database";
 import {
@@ -30,6 +31,7 @@ import {
   LlmGatewayMetrics,
   KyselyModelServiceKeyRepository,
   KyselyLlmUsageRepository,
+  Ed25519ArtifactSigner,
   businessDayStart,
   type ReadableObjectStoragePort,
 } from "@ai-hub/server";
@@ -98,21 +100,38 @@ async function bootstrap() {
           })
         : new DiskObjectStorage(config.storageDirectory)
       : undefined;
+
+  // 安全：生产环境开启 artifact 上传时必须配置签名密钥对。runtime-config 已保证
+  // 这种情况下 publicKey/privateKey 非空；开发环境保持 acceptInDevelopment 放行。
+  if (config.nodeEnv === "production" && config.artifactUploadEnabled) {
+    if (
+      config.artifactSigningPublicKey === undefined ||
+      config.artifactSigningPrivateKey === undefined
+    ) {
+      // 理论上 runtime-config 已在更早阶段抛错，这里双保险，避免静默失败。
+      throw new Error(
+        "ARTIFACT_UPLOAD_ENABLED=true in production but signing keys missing",
+      );
+    }
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(
     ApiModule.register(
       database,
       { logger, metrics },
       artifactStorage === undefined
         ? undefined
-        : createArtifactVerification(
-            artifactStorage,
-            config.nodeEnv !== "production",
-            new ClamAvMalwareScanner(
+        : createArtifactVerification({
+            storage: artifactStorage,
+            acceptInDevelopment: config.nodeEnv !== "production",
+            scanner: new ClamAvMalwareScanner(
               config.clamavHost,
               config.clamavPort,
               config.clamavTimeoutMs,
             ),
-          ),
+            publicKeyPem: config.artifactSigningPublicKey,
+            privateKeyPem: config.artifactSigningPrivateKey,
+          }),
       identityOptions,
       config.objectStorageDriver === "disk" && config.artifactUploadEnabled
         ? config.storageDirectory
@@ -151,6 +170,28 @@ async function bootstrap() {
     { logger: new PinoNestLogger(logger) },
   );
 
+  // 安全头：helmet 在所有业务中间件之前挂载，确保响应总是带上 CSP/HSTS/
+  // frameguard/noSniff/referrer-policy。CSP 允许 antd/tailwind 的 inline style，
+  // 但禁止 object/frame 嵌入自身页面，防止点击劫持与 XSS 外带。
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:", "blob:"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      hsts: { maxAge: 31536000, includeSubDomains: true },
+      frameguard: { action: "deny" },
+      noSniff: true,
+      referrerPolicy: { policy: "no-referrer" },
+    }),
+  );
+
   // 生产与开发 compose 均位于 nginx 之后，nginx 将最左 X-Forwarded-For 置为真实
   // 客户端 IP（infra/docker/nginx*.conf）。信任一跳，否则限流等中间件看到的
   // req.ip 恒为 nginx 容器地址，所有客户端共享同一限流桶。
@@ -170,6 +211,15 @@ async function bootstrap() {
       forbidNonWhitelisted: false,
       transformOptions: { enableImplicitConversion: false },
     }),
+  );
+
+  // body parser 必须在限流中间件之前挂载：登录限流的 keySource=ip+account
+  // 需要从 req.body.employeeNumber 取账号，若限流先于 body parser 执行，
+  // req.body 为空，所有账号维度限流退化为纯 IP 维度（同一 NAT 出口共享桶）。
+  configureApiBodyParsers(
+    app,
+    config.artifactMaxSizeBytes,
+    config.llmJsonBodyLimitBytes,
   );
 
   app.use(createHttpLogger(logger));
@@ -225,27 +275,50 @@ async function bootstrap() {
     enabled: shouldEnableApiDocs(config.nodeEnv, config.enableApiDocs),
   });
   app.enableShutdownHooks(["SIGTERM"]);
-  configureApiBodyParsers(
-    app,
-    config.artifactMaxSizeBytes,
-    config.llmJsonBodyLimitBytes,
-  );
 
   await app.listen(config.apiPort);
 }
 
-/** 复用真实 ClamAV 扫描；生产环境未接入签名校验时仍失败关闭。 */
-function createArtifactVerification(
-  storage: import("@ai-hub/server").ObjectStoragePort,
-  acceptInDevelopment: boolean,
-  scanner: ClamAvMalwareScanner,
-): ArtifactPipeline {
+/**
+ * 构造 artifact 安全流水线。
+ *
+ * 开发环境（acceptInDevelopment=true）：verify 恒返回 true，便于本地无密钥调试。
+ * 生产环境：必须传入 publicKeyPem（私钥仅 worker 签名时使用，api 只验签），
+ * 否则启动阶段抛错，避免出现「上传看似成功但 verify 永远抛错」的静默失败。
+ */
+function createArtifactVerification(input: {
+  storage: import("@ai-hub/server").ObjectStoragePort;
+  acceptInDevelopment: boolean;
+  scanner: ClamAvMalwareScanner;
+  publicKeyPem: string | undefined;
+  privateKeyPem: string | undefined;
+}): ArtifactPipeline {
+  const { storage, acceptInDevelopment, scanner, publicKeyPem, privateKeyPem } =
+    input;
+
+  if (acceptInDevelopment) {
+    return new ArtifactPipeline(storage, {
+      scan: (content) => scanner.scan(content),
+      async verify() {
+        return true;
+      },
+    });
+  }
+
+  if (publicKeyPem === undefined) {
+    // 生产环境开启上传却没配置公钥：启动即失败，而不是让上传在运行时 500。
+    throw new Error(
+      "ARTIFACT_SIGNING_PUBLIC_KEY is required in production when upload is enabled",
+    );
+  }
+
+  const verifier = new Ed25519ArtifactSigner({
+    publicKeyPem,
+    ...(privateKeyPem === undefined ? {} : { privateKeyPem }),
+  });
   return new ArtifactPipeline(storage, {
     scan: (content) => scanner.scan(content),
-    async verify() {
-      if (acceptInDevelopment) return true;
-      throw new Error("ARTIFACT_SECURITY_UNAVAILABLE");
-    },
+    verify: (content, signature) => verifier.verify(content, signature),
   });
 }
 
