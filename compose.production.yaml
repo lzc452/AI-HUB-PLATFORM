@@ -6,12 +6,22 @@ x-production-environment: &production-environment
   PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN is required}
   DATABASE_URL_FILE: /run/secrets/database_url
   COOKIE_SECRET_FILE: /run/secrets/cookie_secret
+  # 登录私钥（RSA/PEM），由 runtime-config 在生产环境强制校验
+  LOGIN_ENCRYPTION_PRIVATE_KEY_FILE: /run/secrets/login_encryption_private_key
   LOG_LEVEL: ${LOG_LEVEL:-info}
   OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-1000}
   OUTBOX_LEASE_DURATION_MS: ${OUTBOX_LEASE_DURATION_MS:-900000}
   WORKER_METRICS_PORT: "9464"
   ARTIFACT_UPLOAD_ENABLED: "false"
   ARTIFACT_MAX_SIZE_BYTES: "67108864"
+  # LLM 网关 HMAC 密钥（≥32 字符）。生产环境必须替换为强随机值；
+  # 当前 runtime-config 仅支持直接注入，后续可扩展 _FILE 变体。
+  LLM_GATEWAY_HMAC_SECRET: ${LLM_GATEWAY_HMAC_SECRET:-REPLACE_WITH_32CHAR_RANDOM_SECRET}
+  # vLLM 上游 OpenAI 兼容基址；未配置时 /v1 返回 503 gateway_not_configured
+  LLM_GATEWAY_UPSTREAM_BASE_URL: ${LLM_GATEWAY_UPSTREAM_BASE_URL:-https://llm-gateway.internal.example/v1}
+  # 内网 Web 交付 URL 白名单（JSON，结构见 @ai-hub/config runtime-config.ts）。
+  # 占位仅放行内网示例主机，真实部署必须按实际内网域名/CIDR 覆盖。
+  WEB_TARGET_ALLOWLIST: ${WEB_TARGET_ALLOWLIST:-{"protocols":["http","https"],"allowedHostnames":["*.internal.example"],"allowedPorts":[80,443,8080,8443],"allowedCidrs":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"]}}
 
 services:
   postgres:
@@ -71,7 +81,7 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     environment: *production-environment
-    secrets: [database_url, cookie_secret]
+    secrets: [database_url, cookie_secret, login_encryption_private_key]
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,7 +108,7 @@ services:
     environment:
       <<: *production-environment
       DATABASE_URL_FILE: /run/secrets/worker_database_url
-    secrets: [worker_database_url, cookie_secret]
+    secrets: [worker_database_url, cookie_secret, login_encryption_private_key]
     depends_on:
       api:
         condition: service_healthy
@@ -234,6 +244,8 @@ secrets:
     file: ${WORKER_DATABASE_URL_FILE:?WORKER_DATABASE_URL_FILE is required}
   cookie_secret:
     file: ${COOKIE_SECRET_FILE:?COOKIE_SECRET_FILE is required}
+  login_encryption_private_key:
+    file: ${LOGIN_ENCRYPTION_PRIVATE_KEY_FILE:?LOGIN_ENCRYPTION_PRIVATE_KEY_FILE is required}
   db_password:
     file: ${DB_PASSWORD_FILE:?DB_PASSWORD_FILE is required}
   garage_admin_token:
