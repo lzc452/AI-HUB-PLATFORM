@@ -49,7 +49,7 @@ describe("swagger API docs", () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication();
-    configureSwagger(app, { enabled: true });
+    configureSwagger(app, { enabled: true, nodeEnv: "test" });
     await app.init();
   }, 60_000);
 
