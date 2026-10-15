@@ -23,10 +23,33 @@ x-production-environment: &production-environment
   # 占位仅放行内网示例主机，真实部署必须按实际内网域名/CIDR 覆盖。
   WEB_TARGET_ALLOWLIST: ${WEB_TARGET_ALLOWLIST:-{"protocols":["http","https"],"allowedHostnames":["*.internal.example"],"allowedPorts":[80,443,8080,8443],"allowedCidrs":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"]}}
 
+# 统一日志轮转：避免 json-file driver 无上限写满磁盘。
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# 资源上限：防止单服务内存泄漏/失控拖垮宿主机。
+# 注意：compose 顶层 deploy.resources 在非 swarm 模式下也被 docker compose v2 读取。
+x-default-limits-512m: &default-limits-512m
+  deploy:
+    resources:
+      limits:
+        memory: 512M
+
+x-default-limits-1g: &default-limits-1g
+  deploy:
+    resources:
+      limits:
+        memory: 1G
+
 services:
   postgres:
     image: ${POSTGRES_IMAGE:?POSTGRES_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-1g
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
@@ -48,6 +71,8 @@ services:
   garage:
     image: ${GARAGE_IMAGE:?GARAGE_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_ADMIN_TOKEN_FILE: /run/secrets/garage_admin_token
@@ -70,6 +95,8 @@ services:
   clamav:
     image: ${CLAMAV_IMAGE:?CLAMAV_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     volumes:
       - clamav-definitions:/var/lib/clamav
     networks: [application]
@@ -80,6 +107,8 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    <<: *default-limits-512m
+    logging: *default-logging
     environment: *production-environment
     secrets: [database_url, cookie_secret, login_encryption_private_key]
     depends_on:
@@ -105,6 +134,8 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    <<: *default-limits-512m
+    logging: *default-logging
     environment:
       <<: *production-environment
       DATABASE_URL_FILE: /run/secrets/worker_database_url
@@ -121,6 +152,8 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    <<: *default-limits-512m
+    logging: *default-logging
     expose: ["80"]
     networks: [application]
 
@@ -130,6 +163,8 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    <<: *default-limits-512m
+    logging: *default-logging
     environment:
       NGINX_ENVSUBST_FILTER: PUBLIC_HOSTNAME
       PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:?PUBLIC_HOSTNAME is required}
@@ -153,6 +188,8 @@ services:
   prometheus:
     image: ${PROMETHEUS_IMAGE:?PROMETHEUS_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -166,6 +203,8 @@ services:
   postgres-exporter:
     image: ${POSTGRES_EXPORTER_IMAGE:?POSTGRES_EXPORTER_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     environment:
       DATA_SOURCE_NAME_FILE: /run/secrets/postgres_exporter_dsn
     secrets: [postgres_exporter_dsn]
@@ -175,6 +214,8 @@ services:
   alertmanager:
     image: ${ALERTMANAGER_IMAGE:?ALERTMANAGER_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
@@ -187,6 +228,8 @@ services:
   grafana:
     image: ${GRAFANA_IMAGE:?GRAFANA_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
@@ -201,6 +244,8 @@ services:
   loki:
     image: ${LOKI_IMAGE:?LOKI_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     command: ["-config.file=/etc/loki/local-config.yml"]
     volumes:
       - loki-data:/loki
@@ -211,6 +256,8 @@ services:
   promtail:
     image: ${PROMTAIL_IMAGE:?PROMTAIL_IMAGE must be a digest-pinned image}
     restart: unless-stopped
+    <<: *default-limits-512m
+    logging: *default-logging
     command: ["-config.file=/etc/promtail/config.yml"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
