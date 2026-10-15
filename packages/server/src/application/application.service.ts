@@ -56,7 +56,11 @@ export interface CreateVersionInput {
   artifactKey: string;
   artifactSha256: string;
   artifactSignature: string | null;
-  scanStatus: "passed";
+  /**
+   * 已废弃：保留字段仅为兼容旧前端请求体，服务端不再信任。
+   * 真实 scanStatus 由 findVerifiedArtifact 从库中查出。
+   */
+  scanStatus?: "passed";
   /** 制品未签名（signed=false）时，提交人是否已显式确认接受风险。 */
   acceptUnsigned?: boolean;
 }
@@ -443,9 +447,9 @@ export class ApplicationService {
     }
     // 恢复路径（规格 §5.5）：下架/归档后的应用允许创建新版本，由其他应用
     // 管理员审核通过后重新上架——因此不再拒绝 archived/withdrawn 状态。
-    if (input.scanStatus !== "passed") {
-      throw new Error("ARTIFACT_NOT_VERIFIED");
-    }
+    // 安全：不再信任前端传的 scanStatus 字段。下方 findVerifiedArtifact
+    // 会从库中查出该 artifact 真实的 scanStatus/signed；只有真实通过的
+    // 才能绑定为版本。前端 body 里的 scanStatus 直接忽略。
     const verifiedUpload = await this.repository.findVerifiedArtifact({
       applicationId,
       objectKey: input.artifactKey,
@@ -453,6 +457,9 @@ export class ApplicationService {
       signature: input.artifactSignature ?? null,
     });
     if (verifiedUpload === null) {
+      throw new Error("ARTIFACT_NOT_VERIFIED");
+    }
+    if (verifiedUpload.scanStatus !== "passed") {
       throw new Error("ARTIFACT_NOT_VERIFIED");
     }
     // 规格 §5.5：未签名制品必须由提交人显式确认风险后才能绑定为版本。
@@ -473,7 +480,7 @@ export class ApplicationService {
         artifactKey: input.artifactKey,
         artifactSha256: input.artifactSha256,
         artifactSignature: input.artifactSignature,
-        scanStatus: input.scanStatus,
+        scanStatus: verifiedUpload.scanStatus,
         createdByEmployeeId: actor.employeeId,
       });
       await this.recordArtifactValidationChecks(

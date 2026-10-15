@@ -361,11 +361,13 @@ export function createVersion(
   applicationId: string,
   input: CreateVersionInput,
 ): Promise<ApplicationVersionRecord> {
+  // 安全：不再在 body 里硬编码 scanStatus="passed"。扫描状态由后端在
+  // submitForReview 时根据 artifact 实际 scanStatus 强制校验，前端传值不可信。
   return apiFetch<ApplicationVersionRecord>(
     `${applicationsPath(applicationId)}/versions`,
     {
       method: "POST",
-      body: JSON.stringify({ ...input, scanStatus: "passed" }),
+      body: JSON.stringify(input),
     },
   );
 }

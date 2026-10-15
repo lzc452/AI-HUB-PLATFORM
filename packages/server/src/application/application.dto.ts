@@ -87,9 +87,16 @@ export class CreateVersionRequestDto {
   @IsString()
   artifactSignature!: string;
 
-  @ApiProperty({ type: String, description: "扫描状态", enum: ["passed"] })
+  // [已废弃] 客户端传的 scanStatus 不再被信任；服务端按 artifact 真实扫描结果校验。
+  // 保留为 optional 以兼容旧前端请求体。
+  @ApiPropertyOptional({
+    type: String,
+    description: "[已废弃] 不再被信任，服务端按 artifact 真实扫描结果校验",
+    enum: ["passed"],
+  })
+  @IsOptional()
   @IsIn(["passed"])
-  scanStatus!: "passed";
+  scanStatus?: "passed";
 
   @ApiPropertyOptional({
     type: Boolean,
