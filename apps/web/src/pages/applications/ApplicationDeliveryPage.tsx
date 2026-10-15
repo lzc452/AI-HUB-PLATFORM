@@ -1,8 +1,4 @@
-import type {
-  ApplicationStatus,
-  DeliveryChannel,
-  DeliveryTarget,
-} from "@ai-hub/contracts";
+import { PERMISSIONS, type ApplicationStatus, type DeliveryChannel, type DeliveryTarget } from "@ai-hub/contracts";
 import {
   Alert,
   Button,
@@ -21,6 +17,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { ApplicationAdminPage } from "../../components/common/ApplicationAdminPage";
+import { hasPermission } from "../../modules/auth/roles";
+import { useAuth } from "../../modules/auth/useAuth";
 import type {
   AssetRecord,
   DeliveryRecord,
@@ -29,6 +27,7 @@ import {
   useApplicationWorkspace,
   useAssets,
   useConfigureDelivery,
+  useRollbackApplication,
   useSubmitApplicationReview,
 } from "../../modules/application/useApplication";
 import { uploadAsset } from "../../modules/publishing/publishing.client";
@@ -85,10 +84,12 @@ function toDeliveryDraft(delivery: DeliveryRecord): DeliveryDraft {
 
 export default function ApplicationDeliveryPage() {
   const { applicationId } = useParams();
+  const { actor } = useAuth();
   const workspaceQuery = useApplicationWorkspace(applicationId);
   const assets = useAssets(applicationId);
   const configure = useConfigureDelivery(applicationId);
   const submitReview = useSubmitApplicationReview();
+  const rollback = useRollbackApplication(applicationId);
   const [activeChannel, setActiveChannel] = useState<DeliveryChannel>("web");
   const [drafts, setDrafts] = useState<DeliveryDrafts>(emptyDeliveryDrafts);
   const [dirtyChannels, setDirtyChannels] = useState<Set<DeliveryChannel>>(
@@ -184,6 +185,34 @@ export default function ApplicationDeliveryPage() {
     });
   };
 
+  // 回滚目标：第二个版本（即"上一版本"）。仅当应用已发布且用户有发布权限时展示。
+  const previousVersion = workspace?.versions[1];
+  const canRollback =
+    hasPermission(actor, PERMISSIONS.APPLICATION_PUBLISH) &&
+    workspace?.application.status === "published" &&
+    previousVersion !== undefined;
+
+  const handleRollback = () => {
+    if (previousVersion === undefined) return;
+    Modal.confirm({
+      title: "回滚应用到上一版本",
+      content: (
+        <div className="text-[13px]">
+          <p>
+            即将把应用当前发布版本回滚到{" "}
+            <strong>v{previousVersion.version.replace(/^v/, "")}</strong>。
+            该操作会立即影响线上用户，请确认已评估影响面。
+          </p>
+        </div>
+      ),
+      okText: "确认回滚",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: () =>
+        rollback.mutateAsync(previousVersion.applicationVersionId),
+    });
+  };
+
   return (
     <ApplicationAdminPage
       description="配置四个独立交付渠道并提交最新版本审核。"
@@ -253,6 +282,15 @@ export default function ApplicationDeliveryPage() {
                 >
                   保存配置
                 </Button>
+                {canRollback ? (
+                  <Button
+                    danger
+                    loading={rollback.isPending}
+                    onClick={handleRollback}
+                  >
+                    回滚到上一版本
+                  </Button>
+                ) : null}
                 <Button
                   disabled={
                     !reviewReadiness.ready || latestVersion === undefined

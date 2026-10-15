@@ -32,6 +32,7 @@ import {
   publishApplication,
   releaseReview,
   reviewApplicationVersion,
+  rollbackApplication,
   submitApplicationReview,
   transferApplicationOwner,
   transferReviewTask,
@@ -405,6 +406,21 @@ export function usePublishApplication(applicationId: string | undefined) {
     onSuccess: async () => {
       await invalidateCaches();
       showSuccessMessage("应用已发布到市场");
+    },
+  });
+}
+
+/** 回滚应用到指定历史版本（需 APPLICATION_PUBLISH 权限）。 */
+export function useRollbackApplication(applicationId: string | undefined) {
+  const invalidateCaches = useInvalidateApplicationCaches();
+  return useMutation({
+    mutationFn: (applicationVersionId: string) =>
+      rollbackApplication(applicationId as string, applicationVersionId),
+    onError: (error) =>
+      showErrorMessage(toApplicationErrorMessage(error), "回滚失败"),
+    onSuccess: async () => {
+      await invalidateCaches();
+      showSuccessMessage("应用已回滚到所选版本");
     },
   });
 }

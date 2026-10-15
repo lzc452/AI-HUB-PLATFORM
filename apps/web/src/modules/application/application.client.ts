@@ -454,6 +454,17 @@ export function publishApplication(
   );
 }
 
+/** 回滚应用到指定历史版本。 */
+export function rollbackApplication(
+  applicationId: string,
+  applicationVersionId: string,
+): Promise<ApplicationRecord> {
+  return apiFetch<ApplicationRecord>(
+    `${applicationsPath(applicationId)}/rollback`,
+    { method: "POST", body: JSON.stringify({ applicationVersionId }) },
+  );
+}
+
 // ---- artifact 上传 ----
 
 export interface ArtifactUploadRecord {
