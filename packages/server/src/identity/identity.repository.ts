@@ -5,6 +5,7 @@ import type {
 } from "@ai-hub/contracts";
 import type { DatabaseSchema } from "@ai-hub/database";
 import { sql, type Kysely } from "kysely";
+import { createHash, randomBytes } from "node:crypto";
 import type {
   CreateEmployeeInput,
   EmployeeRecord,
@@ -18,6 +19,19 @@ import type {
   IdentitySyncConfigRecord,
   IdentitySyncRunItemRecord,
 } from "./identity.types.js";
+
+/**
+ * 生成原始 session token（≥32 字节 CSPRNG，base64url）。
+ * 仅在创建时返回给调用方一次，库内只存 sha256 后的十六进制。
+ */
+function generateRawSessionToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/** 对传入的 cookie/Bearer 值做 sha256，用于查库。 */
+function hashSessionToken(rawToken: string): string {
+  return createHash("sha256").update(rawToken).digest("hex");
+}
 
 /**
  * 把 `string[]` 序列化为 jsonb 值表达式。
@@ -937,17 +951,19 @@ export class KyselyIdentityRepository implements IdentityRepository {
     return updated;
   }
 
-  async findSession(sessionId: string): Promise<SessionRecord | null> {
+  async findSession(rawToken: string): Promise<SessionRecord | null> {
     const row = await this.db
       .selectFrom("user_sessions")
       .selectAll()
-      .where("session_id", "=", sessionId)
+      .where("session_token_hash", "=", hashSessionToken(rawToken))
       .executeTakeFirst();
     if (row === undefined) {
       return null;
     }
     return {
-      sessionId: row.session_id,
+      // 调用方拿到的 sessionId 仍是「原始 token」语义——它来自 Cookie/Bearer，
+      // 不是数据库主键 UUID。这里回传原始入参，保持上层接口不变。
+      sessionId: rawToken,
       employeeId: row.employee_id,
       deviceLabel: row.device_label,
       expiresAt: row.expires_at,
@@ -1079,17 +1095,20 @@ export class KyselyIdentityRepository implements IdentityRepository {
     deviceLabel: string;
     expiresAt: Date;
   }): Promise<SessionRecord> {
+    const rawToken = generateRawSessionToken();
     const row = await this.db
       .insertInto("user_sessions")
       .values({
         employee_id: input.employeeId,
         device_label: input.deviceLabel,
         expires_at: input.expiresAt,
+        session_token_hash: hashSessionToken(rawToken),
       })
       .returningAll()
       .executeTakeFirstOrThrow();
     return {
-      sessionId: row.session_id,
+      // 返回原始 token（不是数据库 UUID），由 service 层通过 Set-Cookie 下发。
+      sessionId: rawToken,
       employeeId: row.employee_id,
       deviceLabel: row.device_label,
       expiresAt: row.expires_at,
@@ -1110,11 +1129,11 @@ export class KyselyIdentityRepository implements IdentityRepository {
     return Number(result.numUpdatedRows);
   }
 
-  async revokeSession(sessionId: string, reason: string): Promise<boolean> {
+  async revokeSession(rawToken: string, reason: string): Promise<boolean> {
     const result = await this.db
       .updateTable("user_sessions")
       .set({ revoked_at: new Date(), revocation_reason: reason })
-      .where("session_id", "=", sessionId)
+      .where("session_token_hash", "=", hashSessionToken(rawToken))
       .where("revoked_at", "is", null)
       .executeTakeFirst();
     return Number(result.numUpdatedRows) === 1;

@@ -80,6 +80,12 @@ export interface UserSessionsTable {
   expires_at: Date;
   revoked_at: Date | null;
   revocation_reason: string | null;
+  /**
+   * sha256(原始 token) 的十六进制小写。原始 token 由应用层 CSPRNG 生成，
+   * 仅在创建时返回一次给调用方并写入 Cookie；库内只存哈希。
+   * 旧行该列为 NULL（见 migration 0057），校验时按 hash 查询自然 miss。
+   */
+  session_token_hash: string | null;
 }
 
 export interface PasswordResetChallengesTable {
