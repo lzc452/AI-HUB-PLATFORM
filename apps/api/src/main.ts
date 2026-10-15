@@ -264,7 +264,9 @@ async function bootstrap() {
   // API_KEY_AUTH_PATH_PREFIXES；/internal/* 会话端点不受影响。
   app.use(
     createProductionSecurityMiddleware({
-      enabled: config.nodeEnv === "production",
+      // Origin/CSRF/Replay 校验在非 test 环境一律启用：staging/demo/pre-prod 与
+      // 生产同走 nginx+HTTPS，浏览器 Cookie 会话威胁模型一致，不应只在 production 开。
+      enabled: config.nodeEnv !== "test",
       expectedOrigin:
         process.env.PUBLIC_ORIGIN ??
         `https://${process.env.PUBLIC_HOSTNAME ?? "localhost"}`,
