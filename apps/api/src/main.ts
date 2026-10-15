@@ -275,6 +275,7 @@ async function bootstrap() {
   );
   configureSwagger(app, {
     enabled: shouldEnableApiDocs(config.nodeEnv, config.enableApiDocs),
+    nodeEnv: config.nodeEnv,
   });
   app.enableShutdownHooks(["SIGTERM"]);
 
