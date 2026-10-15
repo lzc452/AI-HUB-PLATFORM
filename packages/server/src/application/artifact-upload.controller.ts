@@ -12,8 +12,10 @@ import {
   Param,
   Post,
   Put,
+  Res,
   StreamableFile,
 } from "@nestjs/common";
+import type { Response } from "express";
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -377,6 +379,7 @@ export class ArtifactUploadController {
     @Param("assetId") assetId: string,
     @Headers("x-employee-id") employeeId: string | undefined,
     @Headers("x-session-id") sessionId: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const actor = await this.requireActor(employeeId, sessionId, "read");
     const asset = await this.repository.findAsset(assetId);
@@ -398,11 +401,19 @@ export class ArtifactUploadController {
     if (stream === null) {
       throw new NotFoundException("ASSET_CONTENT_NOT_FOUND");
     }
+    // 安全：所有资产统一以 application/octet-stream + attachment 下发，
+    // 避免浏览器对 HTML/SVG/JS 等可执行类型做 MIME sniffing 后直接渲染触发 XSS。
+    // X-Content-Type-Options: nosniff 双保险。图片在预览页通过 URL 直接展示时，
+    // 浏览器会根据文件内容自行渲染；强制 attachment 不影响 <img src> 加载。
+    res.setHeader("X-Content-Type-Options", "nosniff");
     return new StreamableFile(
       stream instanceof Readable
         ? stream
         : Readable.from(stream as AsyncIterable<Uint8Array>),
-      { type: asset.mimeType },
+      {
+        type: "application/octet-stream",
+        disposition: attachmentDisposition(asset.name),
+      },
     );
   }
 
@@ -609,4 +620,16 @@ export class ArtifactUploadController {
       createdAt: record.createdAt.toISOString(),
     };
   }
+}
+
+/**
+ * 构造 attachment 下载的 Content-Disposition（RFC 6266 / 5987）。
+ * 与 portal-application-asset.controller 保持一致，避免中文文件名触发
+ * Node 的 header 非法字符错误。
+ */
+function attachmentDisposition(fileName: string): string {
+  const fallback = fileName
+    .replace(/[^\x20-\x7e]/gu, "_")
+    .replace(/["\\]/g, "_");
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }

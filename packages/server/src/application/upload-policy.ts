@@ -83,9 +83,9 @@ export const UPLOAD_KIND_POLICIES: Readonly<
       "jpeg",
       "gif",
       "webp",
-      "svg",
-      "html",
-      "htm",
+      // 安全：移除 html/htm/svg——这些类型可内嵌 script，浏览器打开会触发 XSS。
+      // 若业务需要 SVG 展示，走 icon/qr 等 image 通道（svgAllowed=true），
+      // 且下载端点统一以 application/octet-stream + attachment 返回。
       "xmind",
     ],
     allowedMimeTypes: [],
