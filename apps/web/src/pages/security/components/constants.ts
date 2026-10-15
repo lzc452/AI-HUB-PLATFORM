@@ -79,7 +79,7 @@ export function getSecurityKpiStats(
       label: "活跃会话",
       trendArrow: "up",
       trendClass: "text-[#8c8c8c]",
-      trendText: "后端暂未提供趋势",
+      trendText: "暂未接入",
       value: "—",
     },
     {
@@ -151,7 +151,7 @@ export function getSecurityOverviewItems(
       label: "扫描成功率",
       trendArrow: "up",
       trendClass: "text-[#8c8c8c]",
-      trendText: "后端暂未提供扫描统计",
+      trendText: "暂未接入",
       unit: "",
       value: "—",
       valueClass: "text-[#8c8c8c]",

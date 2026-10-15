@@ -17,7 +17,7 @@ import {
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Button, Select, Skeleton, Table, Tag, Typography } from "antd";
+import { Button, Empty, Select, Skeleton, Table, Tag, Typography } from "antd";
 import { lazy, Suspense, useMemo, useState } from "react";
 
 import { KpiMetricCard } from "../../components/common";
@@ -366,6 +366,14 @@ function DepartmentHeatmap({
     [data],
   );
 
+  if (data.length === 0) {
+    return (
+      <div className="flex min-h-[130px] flex-1 items-center justify-center">
+        <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      </div>
+    );
+  }
+
   return (
     <ReactECharts
       notMerge
@@ -432,6 +440,10 @@ function DepartmentHeatmapTotals({
     });
   }, [data]);
 
+  if (data.length === 0) {
+    return <div className="w-20 shrink-0" />;
+  }
+
   return (
     <div className="w-20 shrink-0">
       <Text className="mb-2 block text-center text-xs text-[#8c8c8c]">
@@ -456,6 +468,14 @@ function AppRankingChart({
   data: Array<{ icon: string; iconColor: string; name: string; value: number }>;
 }) {
   const maxValue = useMemo(() => Math.max(...data.map((d) => d.value)), [data]);
+
+  if (data.length === 0) {
+    return (
+      <div className="flex h-[160px] items-center justify-center">
+        <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      </div>
+    );
+  }
 
   return (
     <ul className="space-y-3">
@@ -497,6 +517,13 @@ function DemandFunnelChart({
 }: {
   data: Array<{ count: number; name: string }>;
 }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-[220px] items-center justify-center">
+        <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      </div>
+    );
+  }
   return (
     <ReactECharts
       notMerge
@@ -535,6 +562,13 @@ function ConversionRateTable({
 }: {
   data: Array<{ change: number; rate: number; stage: string }>;
 }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-[120px] items-center justify-center">
+        <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      </div>
+    );
+  }
   return (
     <table className="w-full text-sm">
       <thead>
@@ -646,6 +680,13 @@ function AlertsList({
     type: "info" | "warning";
   }>;
 }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-[120px] items-center justify-center">
+        <Empty description="暂无告警" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      </div>
+    );
+  }
   return (
     <ul className="space-y-3">
       {data.map((item) => (

@@ -97,7 +97,9 @@ function AppRecommendationCard({
               ({app.ratingCount})
             </Text>
           </span>
-          <span className="!text-xs">使用量 {app.usage}</span>
+          <span className="!text-xs" title="数据接入中">
+            使用量 {app.usage}
+          </span>
         </div>
         <Link
           aria-label={`查看应用 ${app.name} 详情`}
