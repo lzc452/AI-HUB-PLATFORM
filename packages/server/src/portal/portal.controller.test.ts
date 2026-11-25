@@ -112,6 +112,68 @@ describe("PortalController 公开详情委托", () => {
   });
 });
 
+describe("PortalController 插件列表/详情委托", () => {
+  const plugin: PortalResourceItem = {
+    resourceId: "00000000-0000-0000-0000-000000000002",
+    resourceType: "plugin",
+    ownerEmployeeId: "E-OWNER",
+    ownerName: "负责人",
+    slug: "doc-plugin",
+    name: "文档插件",
+    summary: "插件摘要",
+    status: "published",
+    metadata: {},
+    favoriteCount: 0,
+    isFavorited: false,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+
+  it("插件列表匿名以 null actor 调用 service.list 并透传查询", async () => {
+    const list = vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    }));
+    const controller = createController({ list });
+
+    await controller.plugins(undefined, { q: "日历" });
+
+    expect(list).toHaveBeenCalledWith(
+      null,
+      "plugin",
+      expect.objectContaining({ query: "日历" }),
+    );
+  });
+
+  it("插件详情匿名以 null actor 透传 owner/slug", async () => {
+    const detail = vi.fn(async () => plugin);
+    const controller = createController({ detail });
+
+    const result = await controller.plugin(undefined, "E-OWNER", "doc-plugin");
+
+    expect(detail).toHaveBeenCalledWith(
+      null,
+      "plugin",
+      "E-OWNER",
+      "doc-plugin",
+    );
+    expect(result).toEqual(plugin);
+  });
+
+  it("插件详情 NOT_FOUND 包装为 404", async () => {
+    const detail = vi.fn(async () => {
+      throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    });
+    const controller = createController({ detail });
+
+    await expect(
+      controller.plugin(undefined, "E-OWNER", "missing"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe("PortalController 评论列表委托", () => {
   it("匿名以 null actor 透传类型/资源与排序", async () => {
     const listComments = vi.fn(async () => []);

@@ -823,6 +823,58 @@ describe("Portal 公开详情与 more/推荐读取链路", () => {
     expect(repository.createDraft).not.toHaveBeenCalled();
   });
 
+  it("插件列表匿名透传 plugin 类型到仓储，空列表原样返回", async () => {
+    const repository = createRepository({
+      listResources: vi.fn(async () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.list(null, "plugin", {
+      sortBy: "score",
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(repository.listResources).toHaveBeenCalledWith(
+      null,
+      "plugin",
+      expect.objectContaining({ sortBy: "score" }),
+    );
+    expect(result.items).toEqual([]);
+    expect(result.total).toBe(0);
+  });
+
+  it("插件详情匿名透传 owner/slug，投影类型标注为 plugin", async () => {
+    const pluginResource: PortalResourceItem = {
+      ...published,
+      resourceType: "plugin",
+    };
+    const repository = createRepository({
+      findResource: vi.fn(async () => pluginResource),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.detail(
+      null,
+      "plugin",
+      owner.employeeId,
+      "doc-plugin",
+    );
+
+    expect(repository.findResource).toHaveBeenCalledWith(
+      null,
+      "plugin",
+      owner.employeeId,
+      "doc-plugin",
+    );
+    expect(result.resourceType).toBe("plugin");
+  });
+
   it("读取评论前先校验资源可见；不可见抛 NOT_FOUND", async () => {
     const repository = createRepository({
       findResourceById: vi.fn(async () => null),
