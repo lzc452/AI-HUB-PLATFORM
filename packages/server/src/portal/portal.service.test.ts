@@ -302,6 +302,59 @@ describe("PortalService", () => {
     ).rejects.toThrow("PORTAL_SLUG_INVALID");
   });
 
+  describe("T-P4-031 发布表单字段约束证据", () => {
+    it("名称短于 2 个字符抛 PORTAL_NAME_INVALID", async () => {
+      const service = new PortalService(createRepository());
+      await expect(
+        service.createDraft(owner, {
+          resourceType: "skill",
+          slug: "short-name",
+          name: "A",
+          summary: "用于验证名称长度边界",
+        }),
+      ).rejects.toThrow("PORTAL_NAME_INVALID");
+    });
+
+    it("概述短于 2 个字符抛 PORTAL_SUMMARY_INVALID", async () => {
+      const service = new PortalService(createRepository());
+      await expect(
+        service.createDraft(owner, {
+          resourceType: "skill",
+          slug: "short-summary",
+          name: "摘要边界校验",
+          summary: "A",
+        }),
+      ).rejects.toThrow("PORTAL_SUMMARY_INVALID");
+    });
+
+    it("版本号含非法分隔符抛 PORTAL_VERSION_INVALID", async () => {
+      const service = new PortalService(createRepository());
+      await expect(
+        service.saveVersion(owner, "skill", resource("draft").resourceId, {
+          version: "1.0/0",
+          changelog: "初始版本",
+        }),
+      ).rejects.toThrow("PORTAL_VERSION_INVALID");
+    });
+
+    it("版本号先归一化去空白再匹配版本正则", async () => {
+      const repository = createRepository();
+      const service = new PortalService(repository);
+
+      await service.saveVersion(owner, "skill", resource("draft").resourceId, {
+        version: " 1.1.0 ",
+        changelog: "修复发布流程",
+      });
+
+      expect(repository.saveVersion).toHaveBeenCalledWith(
+        owner,
+        "skill",
+        resource("draft").resourceId,
+        expect.objectContaining({ version: "1.1.0" }),
+      );
+    });
+  });
+
   it("所有者可提交草稿进入审核", async () => {
     const repository = createRepository();
     const service = new PortalService(repository);

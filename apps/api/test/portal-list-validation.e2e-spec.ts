@@ -83,6 +83,106 @@ describe("T-P3-027 专家包列表排序枚举与批量只读输入边界", () =
   });
 });
 
+describe("T-P4-031 发布草稿/版本 DTO 输入边界", () => {
+  let app: Awaited<ReturnType<typeof createApp>>;
+
+  beforeAll(async () => {
+    app = await createApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const auth = { "x-employee-id": "E-header", "x-session-id": "session-1" };
+
+  it("未登记 resourceType 返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish")
+      .set(auth)
+      .send({
+        resourceType: "tool",
+        slug: "demo",
+        name: "演示应用",
+        summary: "发布输入边界对照",
+      })
+      .expect(400);
+  });
+
+  it("slug 空串返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish")
+      .set(auth)
+      .send({
+        resourceType: "skill",
+        slug: "",
+        name: "演示应用",
+        summary: "发布输入边界对照",
+      })
+      .expect(400);
+  });
+
+  it("名称短于 2 个字符返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish")
+      .set(auth)
+      .send({
+        resourceType: "skill",
+        slug: "demo",
+        name: "A",
+        summary: "发布输入边界对照",
+      })
+      .expect(400);
+  });
+
+  it("概述短于 2 个字符返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish")
+      .set(auth)
+      .send({
+        resourceType: "skill",
+        slug: "demo",
+        name: "演示应用",
+        summary: "A",
+      })
+      .expect(400);
+  });
+
+  it("版本号空串返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish/skill/S-1/versions")
+      .set(auth)
+      .send({ version: "", changelog: "初始版本" })
+      .expect(400);
+  });
+
+  it("变更说明超过 8000 字符返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish/skill/S-1/versions")
+      .set(auth)
+      .send({ version: "1.0.0", changelog: "x".repeat(8001) })
+      .expect(400);
+  });
+
+  it("合法草稿与版本输入在同一管道下放行（对照）", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish")
+      .set(auth)
+      .send({
+        resourceType: "skill",
+        slug: "demo",
+        name: "演示应用",
+        summary: "发布输入边界对照",
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish/skill/S-1/versions")
+      .set(auth)
+      .send({ version: "1.0.0", changelog: "初始版本" })
+      .expect(201);
+  });
+});
+
 async function createApp() {
   const identity = {
     async getActorContext(employeeId: string, sessionId: string) {
@@ -107,6 +207,12 @@ async function createApp() {
     },
     async batchSkills() {
       return { count: 0, items: [], missing: [] };
+    },
+    async createDraft() {
+      return { resourceId: "app-E-1", resourceType: "app" };
+    },
+    async saveVersion() {
+      return { resourceId: "R-1", resourceType: "skill", version: "1.0.0" };
     },
   } as unknown as PortalService;
 
