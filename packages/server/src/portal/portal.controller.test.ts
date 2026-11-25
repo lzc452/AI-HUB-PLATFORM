@@ -150,6 +150,31 @@ describe("T-P6-041 部门专区卡片只读委托", () => {
   });
 });
 
+describe("T-P6-043 应用评选周榜只读委托", () => {
+  it("匿名以 null actor 调用 service.hunt 并原样回传条目数组", async () => {
+    const items = [
+      {
+        periodId: "P-1",
+        periodName: "本周评选",
+        periodStatus: "active",
+        entryId: "E-1",
+        applicationId: "A-1",
+        name: "示例应用",
+        summary: "",
+        voteCount: 3,
+        hasVoted: false,
+      },
+    ];
+    const hunt = vi.fn(async () => items);
+    const controller = createController({ hunt });
+
+    const result = await controller.hunt(undefined);
+
+    expect(hunt).toHaveBeenCalledWith(null);
+    expect(result).toEqual(items);
+  });
+});
+
 describe("PortalController 插件列表/详情委托", () => {
   const plugin: PortalResourceItem = {
     resourceId: "00000000-0000-0000-0000-000000000002",

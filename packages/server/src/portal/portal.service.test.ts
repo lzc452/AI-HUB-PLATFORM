@@ -1864,3 +1864,17 @@ describe("T-P6-042 部门详情资料/应用列表委托与 404", () => {
     );
   });
 });
+
+describe("T-P6-043 周榜列表 actor 委托与空态", () => {
+  it("hunt 把 actor 透传仓储 listHunt，空列表原样回传", async () => {
+    const repository = {
+      listHunt: vi.fn(async () => []),
+    } as unknown as KyselyPortalRepository;
+    const service = new PortalService(repository);
+
+    const result = await service.hunt(owner);
+
+    expect(repository.listHunt).toHaveBeenCalledWith(owner);
+    expect(result).toEqual([]);
+  });
+});
