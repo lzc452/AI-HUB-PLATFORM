@@ -9,7 +9,10 @@ import swc from "unplugin-swc";
 export default defineConfig({
   test: {
     globals: true,
-    include: ["test/input-validation.e2e-spec.ts"],
+    include: [
+      "test/input-validation.e2e-spec.ts",
+      "test/portal-list-validation.e2e-spec.ts",
+    ],
     exclude: ["test/reset-database.ts"],
     fileParallelism: false,
   },

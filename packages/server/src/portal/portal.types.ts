@@ -16,11 +16,28 @@ export interface PortalCategoryCatalogPort {
   listCategories(): Promise<readonly CategorySummary[]>;
 }
 
+/**
+ * 列表排序取值：目标侧五值 `score/updated_at/stars/downloads/installs`，
+ * 外加旧契约别名 `latest`（= updated_at）与 `name`（名称升序）。
+ * `stars/downloads/installs` 在门户列表读模型里暂无独立计数列，
+ * 仓储层归一到收藏分排序，缺口登记在执行文档，不新造计数列。
+ */
+export type PortalListSortBy =
+  | "score"
+  | "updated_at"
+  | "stars"
+  | "downloads"
+  | "installs"
+  | "latest"
+  | "name";
+
 export interface PortalListInput {
   query?: string;
   ownerEmployeeId?: string;
   status?: PortalResourceStatus;
-  sortBy: "score" | "latest" | "name";
+  sortBy: PortalListSortBy;
+  /** 分类目录 categoryId；仅 app 有目录元数据列，native 资源暂无分类列证据。 */
+  category?: string;
   page: number;
   pageSize: number;
 }

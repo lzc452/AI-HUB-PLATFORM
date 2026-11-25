@@ -195,13 +195,19 @@ export class KyselyPortalRepository implements PortalRepository {
     const offset = (input.page - 1) * input.pageSize;
     const queryFilter = input.query?.trim() ?? "";
     const ownerFilter = input.ownerEmployeeId ?? "";
+    const categoryFilter = input.category?.trim() ?? "";
     const statusFilter = input.status ?? "published";
+    // 读模型可排序列只有收藏数与更新时间：
+    // - `name` 名称升序；`updated_at`/旧别名 `latest` 按更新时间降序；
+    // - `score`/`stars`/`downloads`/`installs` 归一到收藏分降序、更新时间兜底。
+    // downloads/installs 在门户列表读模型无计数列，stars 无独立评分列，
+    // 均不新造 SQL 聚合，缺口登记在执行文档。
     const order =
       input.sortBy === "name"
         ? sql`name asc`
-        : input.sortBy === "score"
-          ? sql`favorite_count desc, updated_at desc`
-          : sql`updated_at desc`;
+        : input.sortBy === "updated_at" || input.sortBy === "latest"
+          ? sql`updated_at desc`
+          : sql`favorite_count desc, updated_at desc`;
     const viewerEmployeeId = actor?.employeeId ?? null;
     // 受众隔离：应用级 EXISTS 条件，不改变行数，可直接嵌入 where。
     // 总数查询必须用同一个条件，否则分页 total 与 items 会不一致。
@@ -223,6 +229,10 @@ export class KyselyPortalRepository implements PortalRepository {
             where a.status = ${statusFilter}
               and (${queryFilter} = '' or a.name ilike ${`%${queryFilter}%`} or a.summary ilike ${`%${queryFilter}%`})
               and (${ownerFilter} = '' or a.owner_employee_id = ${ownerFilter})
+              and (${categoryFilter} = '' or exists (
+                select 1 from application_catalog_metadata cm
+                where cm.application_id = a.application_id and cm.category_id = ${categoryFilter}
+              ))
               and ${visible}
             order by ${order} limit ${input.pageSize} offset ${offset}
           `.execute(this.database)
@@ -243,6 +253,10 @@ export class KyselyPortalRepository implements PortalRepository {
             where a.status = ${statusFilter}
               and (${queryFilter} = '' or a.name ilike ${`%${queryFilter}%`} or a.summary ilike ${`%${queryFilter}%`})
               and (${ownerFilter} = '' or a.owner_employee_id = ${ownerFilter})
+              and (${categoryFilter} = '' or exists (
+                select 1 from application_catalog_metadata cm
+                where cm.application_id = a.application_id and cm.category_id = ${categoryFilter}
+              ))
               and ${visible}
           `.execute(this.database)
         : await this.countNative(type, queryFilter, ownerFilter, statusFilter);

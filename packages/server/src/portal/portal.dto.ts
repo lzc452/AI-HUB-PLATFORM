@@ -13,6 +13,7 @@ import type { PortalResourceStatus } from "@ai-hub/database";
 import type {
   DashboardCommentQuery,
   PortalListInput,
+  PortalListSortBy,
   PortalNativeResourceType,
   PortalResourceType,
 } from "./portal.types.js";
@@ -27,6 +28,12 @@ export class PortalApplicationDraftDetailDto {
 }
 
 export class PortalListQueryDto {
+  /** 关键词搜索（目标参数 `q`）。 */
+  @IsOptional()
+  @IsString()
+  q?: string;
+
+  /** 旧调用方别名：等价于 `q`，`q` 优先。 */
   @IsOptional()
   @IsString()
   query?: string;
@@ -47,8 +54,21 @@ export class PortalListQueryDto {
   status?: PortalResourceStatus;
 
   @IsOptional()
-  @IsIn(["score", "latest", "name"])
-  sortBy?: "score" | "latest" | "name";
+  @IsIn([
+    "score",
+    "updated_at",
+    "stars",
+    "downloads",
+    "installs",
+    "latest",
+    "name",
+  ])
+  sortBy?: PortalListSortBy;
+
+  /** 分类目录 categoryId；仅 app 有目录元数据列证据。 */
+  @IsOptional()
+  @IsString()
+  category?: string;
 
   @IsOptional()
   @IsString()
@@ -236,12 +256,15 @@ export class DashboardCommentsQueryDto {
 }
 
 export function toPortalListInput(query: PortalListQueryDto): PortalListInput {
+  const keyword = query.q ?? query.query;
+  const category = query.category?.trim();
   return {
-    ...(query.query === undefined ? {} : { query: query.query }),
+    ...(keyword === undefined ? {} : { query: keyword }),
     ...(query.ownerEmployeeId === undefined
       ? {}
       : { ownerEmployeeId: query.ownerEmployeeId }),
     ...(query.status === undefined ? {} : { status: query.status }),
+    ...(category === undefined || category === "" ? {} : { category }),
     sortBy: query.sortBy ?? "score",
     page: positiveInteger(query.page, 1),
     pageSize: Math.min(positiveInteger(query.pageSize, 20), 100),
