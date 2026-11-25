@@ -159,6 +159,39 @@ export class HuntVoteRequestDto {
   entryId!: string;
 }
 
+/** 门户分类目录条目（Swagger 投影）。 */
+export class PortalCategorySummaryDto {
+  @ApiProperty({
+    type: String,
+    description: "分类 ID",
+    example: "document_office",
+  })
+  categoryId!: string;
+
+  @ApiProperty({ type: String, description: "分类名称", example: "效率工具" })
+  name!: string;
+
+  @ApiProperty({ type: Boolean, description: "是否热门", example: true })
+  isHot!: boolean;
+}
+
+/** 门户分类目录只读响应信封；count 恒等于 items.length。 */
+export class PortalCategoryListResponseDto {
+  @ApiProperty({
+    type: Number,
+    description: "条目数（恒等于 items.length）",
+    example: 3,
+  })
+  count!: number;
+
+  @ApiProperty({
+    type: () => PortalCategorySummaryDto,
+    isArray: true,
+    description: "分类条目",
+  })
+  items!: PortalCategorySummaryDto[];
+}
+
 export class PortalHuntEntryDto {
   @ApiProperty({ type: String })
   periodId!: string;

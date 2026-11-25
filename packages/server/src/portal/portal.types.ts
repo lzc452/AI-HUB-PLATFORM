@@ -1,8 +1,20 @@
-import type { ActorContext, ApplicationDraft } from "@ai-hub/contracts";
+import type {
+  ActorContext,
+  ApplicationDraft,
+  CategorySummary,
+} from "@ai-hub/contracts";
 import type { PortalResourceStatus } from "@ai-hub/database";
 
 export type PortalResourceType = "app" | "skill" | "plugin" | "mcp";
 export type PortalNativeResourceType = Exclude<PortalResourceType, "app">;
+
+/**
+ * 分类目录只读端口：Portal 适配层复用既有 catalog 仓储能力，
+ * 不在 Portal 侧重复 SQL、过滤排序或目录不变量。
+ */
+export interface PortalCategoryCatalogPort {
+  listCategories(): Promise<readonly CategorySummary[]>;
+}
 
 export interface PortalListInput {
   query?: string;

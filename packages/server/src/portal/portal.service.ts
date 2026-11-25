@@ -3,12 +3,14 @@ import {
   PERMISSIONS,
   type ActorContext,
   type ApplicationDraft,
+  type PortalCategoryListResponse,
 } from "@ai-hub/contracts";
 import { DraftValidationError } from "../application/application.service.js";
 import type { ApplicationService } from "../application/application.service.js";
 import { KyselyPortalRepository } from "./portal.repository.js";
 import type {
   DashboardCommentQuery,
+  PortalCategoryCatalogPort,
   PortalDraftInput,
   PortalListInput,
   PortalNativeDraftInput,
@@ -67,6 +69,7 @@ export class PortalService {
   constructor(
     private readonly repository: KyselyPortalRepository,
     private readonly applications?: ApplicationLifecycleService,
+    private readonly categoriesCatalog?: PortalCategoryCatalogPort,
   ) {}
 
   async home(actor: ActorContext | null) {
@@ -510,6 +513,17 @@ export class PortalService {
     return this.repository.listDepartments(actor);
   }
 
+  /**
+   * 门户分类目录匿名只读：复用既有 catalog 仓储的启用分类投影，
+   * 信封 `count` 恒等于 `items.length`；空目录返回 `{ count: 0, items: [] }`。
+   */
+  async categories(
+    _actor: ActorContext | null,
+  ): Promise<PortalCategoryListResponse> {
+    const items = await this.requireCategoriesCatalog().listCategories();
+    return { count: items.length, items };
+  }
+
   async department(actor: ActorContext | null, departmentId: string) {
     const [profile, applications] = await Promise.all([
       this.repository.getDepartment(departmentId),
@@ -699,6 +713,13 @@ export class PortalService {
       throw new Error("PORTAL_APPLICATION_SERVICE_UNAVAILABLE");
     }
     return this.applications;
+  }
+
+  private requireCategoriesCatalog(): PortalCategoryCatalogPort {
+    if (this.categoriesCatalog === undefined) {
+      throw new Error("PORTAL_CATEGORY_CATALOG_UNAVAILABLE");
+    }
+    return this.categoriesCatalog;
   }
 
   private async applicationCall<T>(operation: () => Promise<T>): Promise<T> {

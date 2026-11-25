@@ -73,3 +73,19 @@ export interface RiskDescription {
 export interface SaveRiskDescriptionInput {
   riskDescription: string;
 }
+
+/** 目录分类摘要条目（投影自 `catalog_categories`，仅暴露公开只读字段）。 */
+export interface CategorySummary {
+  categoryId: string;
+  name: string;
+  isHot: boolean;
+}
+
+/**
+ * Portal 分类目录只读响应信封。
+ * `count` 恒等于 `items.length`；空目录响应为 `{ count: 0, items: [] }`。
+ */
+export interface PortalCategoryListResponse {
+  count: number;
+  items: readonly CategorySummary[];
+}

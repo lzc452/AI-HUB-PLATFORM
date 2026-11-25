@@ -605,3 +605,71 @@ describe("Portal 元数据输出保护", () => {
     });
   });
 });
+
+describe("Portal 分类目录只读", () => {
+  const categories = [
+    { categoryId: "cat-productivity", name: "效率工具", isHot: true },
+    { categoryId: "cat-creation", name: "内容创作", isHot: false },
+  ];
+
+  function createCategoryCatalog(
+    overrides: Partial<{ listCategories: ReturnType<typeof vi.fn> }> = {},
+  ) {
+    return { listCategories: vi.fn(async () => categories), ...overrides };
+  }
+
+  it("复用 catalog 仓储投影，count 恒等于 items.length", async () => {
+    const catalog = createCategoryCatalog();
+    const service = new PortalService(
+      createRepository(),
+      undefined,
+      catalog as never,
+    );
+
+    const result = await service.categories(owner);
+
+    expect(catalog.listCategories).toHaveBeenCalledWith();
+    expect(result).toEqual({ count: 2, items: categories });
+  });
+
+  it("空目录返回 { count: 0, items: [] }", async () => {
+    const catalog = createCategoryCatalog({
+      listCategories: vi.fn(async () => []),
+    });
+    const service = new PortalService(
+      createRepository(),
+      undefined,
+      catalog as never,
+    );
+
+    await expect(service.categories(null)).resolves.toEqual({
+      count: 0,
+      items: [],
+    });
+  });
+
+  it("未装配分类目录端口时抛出明确不可用错误码", async () => {
+    const service = new PortalService(createRepository());
+
+    await expect(service.categories(null)).rejects.toThrow(
+      "PORTAL_CATEGORY_CATALOG_UNAVAILABLE",
+    );
+  });
+
+  it("仓储读取失败时错误码原样透传，由控制器包装为错误信封", async () => {
+    const catalog = createCategoryCatalog({
+      listCategories: vi.fn(async () => {
+        throw new Error("CATALOG_CATEGORIES_READ_FAILED");
+      }),
+    });
+    const service = new PortalService(
+      createRepository(),
+      undefined,
+      catalog as never,
+    );
+
+    await expect(service.categories(owner)).rejects.toThrow(
+      "CATALOG_CATEGORIES_READ_FAILED",
+    );
+  });
+});

@@ -59,10 +59,12 @@ export type {
   ApplicationDraftRecord,
 } from "./application.js";
 export type {
+  CategorySummary,
   CatalogEntry,
   CatalogHealthStatus,
   CatalogQuery,
   CatalogSort,
+  PortalCategoryListResponse,
   RiskDescription,
   SaveRiskDescriptionInput,
   TrustLabel,

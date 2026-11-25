@@ -33,6 +33,7 @@ import {
   FavoriteRequestDto,
   HuntVoteRequestDto,
   parseResourceType,
+  PortalCategoryListResponseDto,
   PortalListQueryDto,
   PortalReviewRequestDto,
   PortalWithdrawRequestDto,
@@ -149,6 +150,22 @@ export class PortalController {
     return this.call(() =>
       this.portal.detail(actor ?? null, "mcp", null, slug),
     );
+  }
+
+  @Get("categories")
+  @ApiOperation({
+    summary: "门户分类目录（匿名只读）",
+    description:
+      "返回启用分类并按 sort_order 升序；不按资源类型过滤，不返回未启用分类。",
+  })
+  @ApiOkResponse({
+    description: "分类目录",
+    type: PortalCategoryListResponseDto,
+  })
+  @ApiProblemResponses([400, 401, 403])
+  @OptionalAuth()
+  categories(@CurrentActorOrNull() actor: ActorContext | undefined) {
+    return this.call(() => this.portal.categories(actor ?? null));
   }
 
   @Post("dashboard/publish")

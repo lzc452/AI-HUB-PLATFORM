@@ -1,4 +1,4 @@
-import type { ActorContext } from "@ai-hub/contracts";
+import type { ActorContext, CategorySummary } from "@ai-hub/contracts";
 import type { DeliveryChannel } from "../application/application.types.js";
 
 export type CatalogSort = "recommended" | "latest" | "popular" | "rating";
@@ -73,11 +73,7 @@ export interface CatalogListResult {
   pageSize: number;
 }
 
-export interface CategorySummary {
-  categoryId: string;
-  name: string;
-  isHot: boolean;
-}
+export type { CategorySummary } from "@ai-hub/contracts";
 
 export interface TagSummary {
   tagId: string;

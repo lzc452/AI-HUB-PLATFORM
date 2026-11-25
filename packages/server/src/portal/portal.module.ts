@@ -6,6 +6,7 @@ import type { ApplicationService } from "../application/application.service.js";
 import { NotificationModule } from "../notification/notification.module.js";
 import type { NotificationService } from "../notification/notification.service.js";
 import { NOTIFICATION_SERVICE } from "../notification/notification.tokens.js";
+import { KyselyCatalogRepository } from "../catalog/catalog.repository.js";
 import { PortalController } from "./portal.controller.js";
 import { PortalNotificationController } from "./portal-notification.controller.js";
 import { KyselyPortalRepository } from "./portal.repository.js";
@@ -19,6 +20,7 @@ export class PortalModule {
     applicationModule: DynamicModule,
   ): DynamicModule {
     const repository = new KyselyPortalRepository(database);
+    const catalogRepository = new KyselyCatalogRepository(database);
     return {
       module: PortalModule,
       imports: [applicationModule, NotificationModule.register(database)],
@@ -30,7 +32,12 @@ export class PortalModule {
           useFactory: (
             portalRepository: KyselyPortalRepository,
             applications: ApplicationService,
-          ) => new PortalService(portalRepository, applications),
+          ) =>
+            new PortalService(
+              portalRepository,
+              applications,
+              catalogRepository,
+            ),
           inject: [KyselyPortalRepository, APPLICATION_SERVICE],
         },
       ],
