@@ -34,9 +34,10 @@ describe("Portal 公开读端点匿名访问", () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   const identityCalls: Array<{ employeeId: string; sessionId: string }> = [];
   const listActors: Array<TestActor | null> = [];
+  const listInputs: Array<{ ownerEmployeeId?: string }> = [];
 
   beforeAll(async () => {
-    app = await createApp(identityCalls, listActors);
+    app = await createApp(identityCalls, listActors, listInputs);
   });
 
   afterAll(async () => {
@@ -73,6 +74,35 @@ describe("Portal 公开读端点匿名访问", () => {
       .get("/internal/portal/docs/about")
       .expect(200);
     expect(identityCalls).toHaveLength(0);
+  });
+
+  it("正常详情返回 ISO 时间字符串，匿名收藏布尔恒为 false", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/apps/E-OWNER/my-app")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(typeof body.createdAt).toBe("string");
+        expect(body.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+        expect(typeof body.updatedAt).toBe("string");
+        expect(body.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+        expect(body.isFavorited).toBe(false);
+      });
+  });
+
+  it("不存在或未发布的公开详情返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/apps/E-OWNER/missing")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_RESOURCE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
+  it("详情下不存在独立的推荐邻居子端点（边界 404）", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/apps/E-OWNER/my-app/recommendations")
+      .expect(404);
   });
 
   it("携带有效会话时解析 actor 并返回个性化数据", async () => {
@@ -137,11 +167,21 @@ describe("Portal 公开读端点匿名访问", () => {
       .get("/internal/portal/dashboard/stars")
       .expect(401);
   });
+
+  it("more 按 owner 筛选把 ownerEmployeeId 透传到列表服务", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/apps?ownerEmployeeId=E-OWNER")
+      .expect(200);
+
+    const lastInput = listInputs[listInputs.length - 1];
+    expect(lastInput?.ownerEmployeeId).toBe("E-OWNER");
+  });
 });
 
 async function createApp(
   identityCalls: Array<{ employeeId: string; sessionId: string }>,
   listActors: Array<TestActor | null>,
+  listInputs: Array<{ ownerEmployeeId?: string }>,
 ) {
   const identity = {
     async getActorContext(employeeId: string, sessionId: string) {
@@ -153,8 +193,13 @@ async function createApp(
     },
   } as IdentityService;
   const portal = {
-    async list(actor: TestActor | null) {
+    async list(
+      actor: TestActor | null,
+      _type: string,
+      input: { ownerEmployeeId?: string },
+    ) {
       listActors.push(actor);
+      listInputs.push(input);
       return { items: [], total: 0, page: 1, pageSize: 20 };
     },
     async home() {
@@ -172,7 +217,13 @@ async function createApp(
         },
       };
     },
-    async detail() {
+    async detail(
+      _actor: TestActor | null,
+      _type: string,
+      _owner: string,
+      slug: string,
+    ) {
+      if (slug === "missing") throw new Error("PORTAL_RESOURCE_NOT_FOUND");
       return {
         resourceId: "00000000-0000-0000-0000-000000000001",
         resourceType: "app",

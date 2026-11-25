@@ -6,7 +6,7 @@ import {
   redactPortalMetadata,
 } from "./portal.repository.js";
 import { PortalService } from "./portal.service.js";
-import type { PortalResourceItem } from "./portal.types.js";
+import type { PortalCommentItem, PortalResourceItem } from "./portal.types.js";
 
 const owner: ActorContext = {
   employeeId: "E-OWNER",
@@ -63,6 +63,19 @@ const applicationResource = (
   slug: "00000000-0000-0000-0000-000000000101",
 });
 
+const comment = (): PortalCommentItem => ({
+  commentId: "C-1",
+  resourceType: "skill",
+  resourceId: resource("published").resourceId,
+  resourceName: "文档助手",
+  resourceHref: "/skills/E-OWNER/document-helper",
+  body: "好",
+  kind: "comment",
+  author: { employeeId: "E-1", displayName: "同事" },
+  parentComment: null,
+  createdAt: new Date("2026-01-01T00:00:00.000Z"),
+});
+
 const applicationDraft: ApplicationDraft = {
   name: "文档助手",
   departmentId: "D-1",
@@ -109,7 +122,15 @@ function createRepository(
       ...resource("draft"),
       slug: input.slug,
     })),
+    findResource: vi.fn(async () => null),
     findResourceById: vi.fn(async () => resource("draft")),
+    listResources: vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    })),
+    listComments: vi.fn(async () => []),
     saveVersion: vi.fn(async () => undefined),
     transition: vi.fn(async (_actor, _type, _id, _from, to) => resource(to)),
     ...overrides,
@@ -671,5 +692,126 @@ describe("Portal 分类目录只读", () => {
     await expect(service.categories(owner)).rejects.toThrow(
       "CATALOG_CATEGORIES_READ_FAILED",
     );
+  });
+});
+
+describe("Portal 公开详情与 more/推荐读取链路", () => {
+  const published = resource("published");
+
+  it("匿名读取已发布详情，类型/owner/slug 原样透传到仓储", async () => {
+    const repository = createRepository({
+      findResource: vi.fn(async () => published),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.detail(
+      null,
+      "skill",
+      owner.employeeId,
+      "document-helper",
+    );
+
+    expect(result).toEqual(published);
+    expect(repository.findResource).toHaveBeenCalledWith(
+      null,
+      "skill",
+      owner.employeeId,
+      "document-helper",
+    );
+  });
+
+  it("详情仓储返回 null（不存在或未发布不可见）时抛 NOT_FOUND", async () => {
+    const repository = createRepository({
+      findResource: vi.fn(async () => null),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.detail(null, "app", "E-1", "missing-resource"),
+    ).rejects.toThrow("PORTAL_RESOURCE_NOT_FOUND");
+  });
+
+  it("匿名请求非 published 列表被拒绝，不落到仓储", () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+
+    expect(() =>
+      service.list(null, "skill", {
+        status: "draft",
+        sortBy: "score",
+        page: 1,
+        pageSize: 20,
+      }),
+    ).toThrow("PORTAL_RESOURCE_LIST_FORBIDDEN");
+    expect(repository.listResources).not.toHaveBeenCalled();
+  });
+
+  it("more（按 owner 筛选）把 ownerEmployeeId 透传到仓储列表", async () => {
+    const repository = createRepository({
+      listResources: vi.fn(async () => ({
+        items: [published],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.list(null, "app", {
+      ownerEmployeeId: "E-OWNER",
+      sortBy: "score",
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(repository.listResources).toHaveBeenCalledWith(
+      null,
+      "app",
+      expect.objectContaining({ ownerEmployeeId: "E-OWNER" }),
+    );
+    expect(result.total).toBe(1);
+  });
+
+  it("收藏布尔与时间字段在服务层保持原样，公开读链路不触发写库", async () => {
+    const repository = createRepository({
+      findResource: vi.fn(async () => published),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.detail(
+      null,
+      "skill",
+      owner.employeeId,
+      "document-helper",
+    );
+
+    expect(result.isFavorited).toBe(false);
+    expect(result.createdAt).toBeInstanceOf(Date);
+    expect(result.updatedAt).toBeInstanceOf(Date);
+    expect(repository.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("读取评论前先校验资源可见；不可见抛 NOT_FOUND", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => null),
+    });
+    const service = new PortalService(repository);
+
+    await expect(service.listComments(null, "skill", "S-1")).rejects.toThrow(
+      "PORTAL_RESOURCE_NOT_FOUND",
+    );
+  });
+
+  it("已发布资源返回其评论列表", async () => {
+    const comments = [comment()];
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listComments: vi.fn(async () => comments),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.listComments(null, "skill", "S-1");
+
+    expect(result).toEqual(comments);
   });
 });
