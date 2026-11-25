@@ -33,6 +33,34 @@ const context = (
   } as never;
 };
 
+function responseMessage(error: unknown): string {
+  if (!(error instanceof UnauthorizedException)) {
+    throw new Error(`期望 UnauthorizedException，实际 ${String(error)}`);
+  }
+  const response = error.getResponse();
+  if (typeof response === "object" && response !== null) {
+    const message = (response as { message?: unknown }).message;
+    return typeof message === "string" ? message : "UNEXPECTED_SHAPE";
+  }
+  return typeof response === "string" ? response : "UNEXPECTED_SHAPE";
+}
+
+async function rejectCode(
+  guard: PermissionGuard,
+  request: AuthorizedRequest & Record<string, unknown>,
+  metadata: unknown,
+  code: string,
+): Promise<void> {
+  let error: unknown;
+  try {
+    await guard.canActivate(context(request, metadata));
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error).toBeInstanceOf(UnauthorizedException);
+  expect(responseMessage(error)).toBe(code);
+}
+
 describe("PermissionGuard", () => {
   const identity = {
     getActorContext: async () => actor,
@@ -117,5 +145,58 @@ describe("PermissionGuard", () => {
     await expect(
       guard.canActivate(context({}, undefined)),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it("401 缺凭据分支：受保护路由未携带 employeeId/sessionId 抛 CREDENTIALS_REQUIRED", async () => {
+    const guard = new PermissionGuard(new Reflector(), identity as never);
+    await rejectCode(
+      guard,
+      {},
+      { authenticated: true },
+      "IDENTITY_CREDENTIALS_REQUIRED",
+    );
+  });
+
+  it("401 身份服务未注入分支：凭据齐全但 identity 缺失抛 SERVICE_UNAVAILABLE", async () => {
+    const guard = new PermissionGuard(new Reflector(), undefined);
+    await rejectCode(
+      guard,
+      { headers: { "x-employee-id": "E001", "x-session-id": "session-1" } },
+      { authenticated: true },
+      "IDENTITY_SERVICE_UNAVAILABLE",
+    );
+  });
+
+  it("401 会话校验失败分支：Error reason 原样透传为 SESSION_INVALID", async () => {
+    const failingIdentity = {
+      getActorContext: async () => {
+        throw new Error("SESSION_INVALID");
+      },
+    };
+    const guard = new PermissionGuard(
+      new Reflector(),
+      failingIdentity as never,
+    );
+    await rejectCode(
+      guard,
+      { headers: { "x-employee-id": "E001", "x-session-id": "stale" } },
+      { authenticated: true },
+      "SESSION_INVALID",
+    );
+  });
+
+  it("401 非 Error 抛出回落兜底码 SESSION_INVALID，不泄露内部细节", async () => {
+    const brokenIdentity = {
+      getActorContext: async () => {
+        throw "plain-throw";
+      },
+    };
+    const guard = new PermissionGuard(new Reflector(), brokenIdentity as never);
+    await rejectCode(
+      guard,
+      { headers: { "x-employee-id": "E001", "x-session-id": "stale" } },
+      { authenticated: true },
+      "SESSION_INVALID",
+    );
   });
 });
