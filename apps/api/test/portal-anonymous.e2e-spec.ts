@@ -35,9 +35,10 @@ describe("Portal 公开读端点匿名访问", () => {
   const identityCalls: Array<{ employeeId: string; sessionId: string }> = [];
   const listActors: Array<TestActor | null> = [];
   const listInputs: Array<{ ownerEmployeeId?: string }> = [];
+  const draftActors: Array<TestActor | null> = [];
 
   beforeAll(async () => {
-    app = await createApp(identityCalls, listActors, listInputs);
+    app = await createApp(identityCalls, listActors, listInputs, draftActors);
   });
 
   afterAll(async () => {
@@ -288,6 +289,41 @@ describe("Portal 公开读端点匿名访问", () => {
       .expect(401);
   });
 
+  it("发布草稿读取/续编/版本/提交路由匿名访问均 401，不触达服务层", async () => {
+    const identityBefore = identityCalls.length;
+    await request(app.getHttpServer())
+      .get("/internal/portal/dashboard/publish/app/A-1")
+      .expect(401);
+    await request(app.getHttpServer())
+      .put("/internal/portal/dashboard/publish/app/A-1")
+      .send({ name: "X" })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish/app/A-1/versions")
+      .send({ version: "1.0.0", changelog: "x" })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post("/internal/portal/dashboard/publish/app/A-1/submit")
+      .expect(401);
+    expect(identityCalls.length).toBe(identityBefore);
+    expect(draftActors).toHaveLength(0);
+  });
+
+  it("登录会话可进入受保护草稿读取，actor 原样委托到服务替身", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/dashboard/publish/app/A-1")
+      .set("x-employee-id", "E-logged-in")
+      .set("x-session-id", "session-ok")
+      .expect(200);
+    expect(identityCalls.at(-1)).toEqual({
+      employeeId: "E-logged-in",
+      sessionId: "session-ok",
+    });
+    expect(draftActors.at(-1)).toEqual(
+      createActor("E-logged-in", "session-ok"),
+    );
+  });
+
   it("more 按 owner 筛选把 ownerEmployeeId 透传到列表服务", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps?ownerEmployeeId=E-OWNER")
@@ -439,6 +475,7 @@ async function createApp(
   identityCalls: Array<{ employeeId: string; sessionId: string }>,
   listActors: Array<TestActor | null>,
   listInputs: Array<{ ownerEmployeeId?: string }>,
+  draftActors: Array<TestActor | null>,
 ) {
   const identity = {
     async getActorContext(employeeId: string, sessionId: string) {
@@ -544,6 +581,14 @@ async function createApp(
         title: "关于",
         summary: "介绍",
         bodyMarkdown: "",
+      };
+    },
+    async draft(actor: TestActor | null, _applicationId: string) {
+      draftActors.push(actor);
+      return {
+        resource: { resourceId: "00000000-0000-0000-0000-000000000001" },
+        applicationDraft: { version: "1.0.0", changelog: "初始" },
+        draftUpdatedAt: "2026-01-01T00:00:00.000Z",
       };
     },
     async listComments(

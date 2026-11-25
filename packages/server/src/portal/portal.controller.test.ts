@@ -414,3 +414,58 @@ describe("PortalController 专家包列表/详情/批量只读", () => {
     expect(result).toEqual({ count: 1, items: [], missing: ["missing"] });
   });
 });
+
+describe("PortalController 发布路由登录态委托（匿名 401 由 PermissionGuard 承担）", () => {
+  const resourceItem: PortalResourceItem = {
+    resourceId: "00000000-0000-0000-0000-000000000001",
+    resourceType: "app",
+    ownerEmployeeId: "E100",
+    ownerName: "负责人",
+    slug: "my-app",
+    name: "我的应用",
+    summary: "摘要",
+    status: "draft",
+    metadata: {},
+    favoriteCount: 0,
+    isFavorited: false,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+
+  it("草稿读取把登录 actor 与 applicationId 原样透传服务层", async () => {
+    const draft = vi.fn(async () => ({
+      resource: resourceItem,
+      applicationDraft: { version: "1.0.0", changelog: "初始" } as never,
+      draftUpdatedAt: "2026-01-01T00:00:00.000Z",
+    }));
+    const controller = createController({ draft });
+
+    await controller.draft(actor, "A-1");
+
+    expect(draft).toHaveBeenCalledWith(actor, "A-1");
+  });
+
+  it("创建草稿把登录 actor 与请求体透传服务层", async () => {
+    const createDraft = vi.fn(async () => resourceItem);
+    const controller = createController({ createDraft });
+    const body = {
+      resourceType: "app" as const,
+      slug: "x",
+      name: "X",
+      summary: "摘要",
+    };
+
+    await controller.createDraft(actor, body);
+
+    expect(createDraft).toHaveBeenCalledWith(actor, body);
+  });
+
+  it("提交审核把登录 actor 与解析后的资源类型/id 透传服务层", async () => {
+    const submit = vi.fn(async () => resourceItem);
+    const controller = createController({ submit });
+
+    await controller.submit(actor, "app", "A-1");
+
+    expect(submit).toHaveBeenCalledWith(actor, "app", "A-1");
+  });
+});
