@@ -143,6 +143,37 @@ describe("PortalController 评论列表委托", () => {
   });
 });
 
+describe("PortalController 版本历史委托", () => {
+  it("匿名以 null actor 透传 native 类型与资源", async () => {
+    const listVersions = vi.fn(async () => []);
+    const controller = createController({ listVersions });
+
+    await controller.versions(undefined, "skill", "S-1");
+
+    expect(listVersions).toHaveBeenCalledWith(null, "skill", "S-1");
+  });
+
+  it("app 类型不属于 native 版本表，包装为 400", async () => {
+    const listVersions = vi.fn(async () => []);
+    const controller = createController({ listVersions });
+
+    await expect(
+      controller.versions(undefined, "app", "A-1"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("资源不存在包装为 404", async () => {
+    const listVersions = vi.fn(async () => {
+      throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    });
+    const controller = createController({ listVersions });
+
+    await expect(
+      controller.versions(undefined, "skill", "MISSING"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe("PortalController 技能文件树委托", () => {
   it("文件清单匿名以 null actor 透传 owner/slug/version", async () => {
     const skillFiles = vi.fn(async () => ({ items: [], total: 0 }));

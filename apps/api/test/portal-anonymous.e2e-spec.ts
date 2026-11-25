@@ -264,6 +264,55 @@ describe("Portal 公开读端点匿名访问", () => {
       .send({ body: "你好", parentCommentId: null })
       .expect(401);
   });
+
+  it("匿名读取版本历史，当前/历史条目与 ISO 日期、最新标记可见", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/S-1/versions")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toHaveLength(2);
+        expect(body[0]).toMatchObject({
+          versionId: "V-101",
+          version: "1.1.0",
+          changelog: "修复发布流程",
+          isCurrent: true,
+          scanStatus: "passed",
+        });
+        expect(body[0].createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+        expect(body[1]).toMatchObject({
+          versionId: "V-100",
+          version: "1.0.0",
+          changelog: "首次发布",
+          isCurrent: false,
+        });
+        expect(typeof body[1].isCurrent).toBe("boolean");
+      });
+  });
+
+  it("无版本历史的资源返回空列表", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/empty/versions")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toEqual([]);
+      });
+  });
+
+  it("版本所属资源不存在返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/missing/versions")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_RESOURCE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
+  it("app 类型不接入 native 版本表，返回 400", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/app/A-1/versions")
+      .expect(400);
+  });
 });
 
 async function createApp(
@@ -413,6 +462,33 @@ async function createApp(
             author: { employeeId: "E-1", displayName: "同事" },
           },
           createdAt: "2026-01-02T00:00:00.000Z",
+        },
+      ];
+    },
+    async listVersions(
+      _actor: TestActor | null,
+      _type: string,
+      resourceId: string,
+    ) {
+      if (resourceId === "missing")
+        throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+      if (resourceId === "empty") return [];
+      return [
+        {
+          versionId: "V-101",
+          version: "1.1.0",
+          changelog: "修复发布流程",
+          createdAt: "2026-01-02T00:00:00.000Z",
+          isCurrent: true,
+          scanStatus: "passed",
+        },
+        {
+          versionId: "V-100",
+          version: "1.0.0",
+          changelog: "首次发布",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          isCurrent: false,
+          scanStatus: "pending",
         },
       ];
     },

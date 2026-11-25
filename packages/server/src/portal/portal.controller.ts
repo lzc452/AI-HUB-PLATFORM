@@ -33,6 +33,7 @@ import {
   FavoriteRequestDto,
   HuntVoteRequestDto,
   parseResourceType,
+  parseNativeResourceType,
   PortalCategoryListResponseDto,
   PortalListQueryDto,
   PortalCommentsQueryDto,
@@ -393,6 +394,25 @@ export class PortalController {
         parseResourceType(type),
         id,
         toPortalCommentSort(query),
+      ),
+    );
+  }
+
+  @Get(":resourceType/:resourceId/versions")
+  @OptionalAuth()
+  @ApiOperation({
+    summary: "资源版本历史时间线（匿名只读，native 资源）",
+  })
+  versions(
+    @CurrentActorOrNull() actor: ActorContext | undefined,
+    @Param("resourceType") type: string,
+    @Param("resourceId") id: string,
+  ) {
+    return this.call(() =>
+      this.portal.listVersions(
+        actor ?? null,
+        parseNativeResourceType(type),
+        id,
       ),
     );
   }

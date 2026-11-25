@@ -12,6 +12,7 @@ import type {
   PortalRepository,
   PortalResourceItem,
   PortalResourceType,
+  PortalResourceVersionItem,
   PortalSkillFileItem,
   PortalVersionInput,
 } from "./portal.types.js";
@@ -132,6 +133,15 @@ interface CommentRow {
   author_name: string;
   parent_author_employee_id: string | null;
   parent_author_name: string | null;
+  created_at: Date;
+}
+
+interface VersionRow {
+  version_id: string;
+  version: string;
+  changelog: string;
+  scan_status: "pending" | "passed" | "failed";
+  is_current: boolean | null;
   created_at: Date;
 }
 
@@ -533,6 +543,23 @@ export class KyselyPortalRepository implements PortalRepository {
         ? await this.applicationComments(resourceId, sort)
         : await this.nativeComments(type, resourceId, sort);
     return rows.rows.map((row) => this.mapComment(row));
+  }
+
+  async listVersions(
+    type: PortalNativeResourceType,
+    resourceId: string,
+  ): Promise<PortalResourceVersionItem[]> {
+    const config = nativeConfig[type];
+    const result = await sql<VersionRow>`
+      select v.${sql.ref(config.versionId)} as version_id, v.version, v.changelog,
+        v.scan_status as scan_status, v.created_at,
+        (v.${sql.ref(config.versionId)} = r.current_version_id) as is_current
+      from ${sql.table(config.versions)} v
+      join ${sql.table(config.table)} r on r.${sql.ref(config.id)} = v.${sql.ref(config.id)}
+      where r.${sql.ref(config.id)} = ${resourceId}
+      order by v.created_at desc
+    `.execute(this.database);
+    return result.rows.map((row) => this.mapVersion(row));
   }
 
   async listSkillFiles(
@@ -1576,6 +1603,17 @@ export class KyselyPortalRepository implements PortalRepository {
               },
             },
       createdAt: row.created_at,
+    };
+  }
+
+  private mapVersion(row: VersionRow): PortalResourceVersionItem {
+    return {
+      versionId: row.version_id,
+      version: row.version,
+      changelog: row.changelog,
+      createdAt: row.created_at,
+      isCurrent: row.is_current === true,
+      scanStatus: row.scan_status,
     };
   }
 

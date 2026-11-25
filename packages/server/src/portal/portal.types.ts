@@ -148,6 +148,19 @@ export interface PortalSkillFilePreview extends PortalSkillFileItem {
   content: string | null;
 }
 
+/**
+ * 门户 native 资源版本历史条目；仅投影版本表既有列。
+ * `securityReports`/`namespace` 无列证据，不登记字段与参数。
+ */
+export interface PortalResourceVersionItem {
+  versionId: string;
+  version: string;
+  changelog: string;
+  createdAt: Date;
+  isCurrent: boolean;
+  scanStatus: "pending" | "passed" | "failed";
+}
+
 export interface PortalRepository {
   listResources(
     actor: ActorContext | null,
@@ -204,6 +217,10 @@ export interface PortalRepository {
     resourceId: string,
     sort?: "new" | null,
   ): Promise<PortalCommentItem[]>;
+  listVersions(
+    type: PortalNativeResourceType,
+    resourceId: string,
+  ): Promise<PortalResourceVersionItem[]>;
   listSkillFiles(
     actor: ActorContext | null,
     ownerEmployeeId: string,

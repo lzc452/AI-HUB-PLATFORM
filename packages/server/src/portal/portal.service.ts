@@ -15,6 +15,7 @@ import type {
   PortalDraftInput,
   PortalListInput,
   PortalNativeDraftInput,
+  PortalNativeResourceType,
   PortalResourceType,
   PortalSkillFileItem,
   PortalSkillFilePreview,
@@ -576,6 +577,20 @@ export class PortalService {
     );
     if (resource === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
     return this.repository.listComments(type, resourceId, sort);
+  }
+
+  async listVersions(
+    actor: ActorContext | null,
+    type: PortalNativeResourceType,
+    resourceId: string,
+  ) {
+    const resource = await this.repository.findResourceById(
+      actor,
+      type,
+      resourceId,
+    );
+    if (resource === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    return this.repository.listVersions(type, resourceId);
   }
 
   async createComment(

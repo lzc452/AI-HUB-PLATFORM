@@ -9,6 +9,7 @@ import { PortalService } from "./portal.service.js";
 import type {
   PortalCommentItem,
   PortalResourceItem,
+  PortalResourceVersionItem,
   PortalSkillFileItem,
 } from "./portal.types.js";
 
@@ -92,6 +93,18 @@ const reply = (): PortalCommentItem => ({
   },
 });
 
+const versionItem = (
+  over: Partial<PortalResourceVersionItem> = {},
+): PortalResourceVersionItem => ({
+  versionId: "V-101",
+  version: "1.1.0",
+  changelog: "修复发布流程",
+  createdAt: new Date("2026-01-02T00:00:00.000Z"),
+  isCurrent: true,
+  scanStatus: "passed",
+  ...over,
+});
+
 const applicationDraft: ApplicationDraft = {
   name: "文档助手",
   departmentId: "D-1",
@@ -147,6 +160,7 @@ function createRepository(
       pageSize: 20,
     })),
     listComments: vi.fn(async () => []),
+    listVersions: vi.fn(async () => []),
     listSkillFiles: vi.fn(async () => []),
     findSkillFile: vi.fn(async () => null),
     saveVersion: vi.fn(async () => undefined),
@@ -870,6 +884,65 @@ describe("Portal 公开详情与 more/推荐读取链路", () => {
     await service.listComments(null, "skill", "S-1", "new");
 
     expect(repository.listComments).toHaveBeenCalledWith("skill", "S-1", "new");
+  });
+});
+
+describe("PortalService 资源版本历史时间线", () => {
+  it("读取版本前先校验资源可见；不可见抛 NOT_FOUND", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => null),
+    });
+    const service = new PortalService(repository);
+
+    await expect(service.listVersions(null, "skill", "S-1")).rejects.toThrow(
+      "PORTAL_RESOURCE_NOT_FOUND",
+    );
+  });
+
+  it("已发布资源返回当前与历史版本条目，投影原样保留", async () => {
+    const versions = [
+      versionItem(),
+      versionItem({
+        versionId: "V-100",
+        version: "1.0.0",
+        changelog: "首次发布",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        isCurrent: false,
+      }),
+    ];
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listVersions: vi.fn(async () => versions),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.listVersions(null, "skill", "S-1");
+
+    expect(result).toEqual(versions);
+    expect(repository.listVersions).toHaveBeenCalledWith("skill", "S-1");
+  });
+
+  it("无版本历史时返回空列表", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listVersions: vi.fn(async () => []),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.listVersions(null, "skill", "S-1");
+
+    expect(result).toEqual([]);
+  });
+
+  it("匿名 null actor 不影响版本读链路", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+    });
+    const service = new PortalService(repository);
+
+    await service.listVersions(null, "plugin", "P-1");
+
+    expect(repository.listVersions).toHaveBeenCalledWith("plugin", "P-1");
   });
 });
 
