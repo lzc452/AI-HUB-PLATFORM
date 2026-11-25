@@ -112,6 +112,44 @@ describe("PortalController 公开详情委托", () => {
   });
 });
 
+describe("T-P6-041 部门专区卡片只读委托", () => {
+  it("匿名以 null actor 调用 service.departments 并原样返回卡片列表", async () => {
+    const items = [
+      {
+        departmentId: "D-1",
+        name: "平台研发部",
+        description: "",
+        memberCount: 3,
+        applicationCount: 2,
+      },
+    ];
+    const departments = vi.fn(async () => items);
+    const controller = createController({ departments });
+
+    const result = await controller.departments(undefined);
+
+    expect(departments).toHaveBeenCalledWith(null);
+    expect(result).toEqual(items);
+  });
+
+  it("部门详情把 null actor 与 id 透传 service.department", async () => {
+    const detail = {
+      departmentId: "D-1",
+      name: "平台研发部",
+      description: "",
+      metadata: {},
+      applications: [],
+    };
+    const department = vi.fn(async () => detail);
+    const controller = createController({ department });
+
+    const result = await controller.department(undefined, "D-1");
+
+    expect(department).toHaveBeenCalledWith(null, "D-1");
+    expect(result).toEqual(detail);
+  });
+});
+
 describe("PortalController 插件列表/详情委托", () => {
   const plugin: PortalResourceItem = {
     resourceId: "00000000-0000-0000-0000-000000000002",

@@ -1812,3 +1812,17 @@ describe("T-P5-037 工作台概览 actor 隔离委托", () => {
     expect(result).toEqual(summary);
   });
 });
+
+describe("T-P6-041 部门列表 actor 委托与空态", () => {
+  it("departments 把 actor 透传仓储 listDepartments，空列表原样回传", async () => {
+    const repository = {
+      listDepartments: vi.fn(async () => []),
+    } as unknown as KyselyPortalRepository;
+    const service = new PortalService(repository);
+
+    const result = await service.departments(owner);
+
+    expect(repository.listDepartments).toHaveBeenCalledWith(owner);
+    expect(result).toEqual([]);
+  });
+});
