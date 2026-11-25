@@ -260,6 +260,50 @@ describe("identity endpoints", () => {
     await app.close();
   });
 
+  it("匿名访问 actor 返回 401；已登录 actor 仅回传白名单轮廓字段", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ApiModule.forTest({
+          databaseCheck: async () => true,
+          identity: new IdentityService(new ApiIdentityRepository()),
+        }),
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    await app.init();
+
+    await request(app.getHttpServer())
+      .get("/internal/identity/actor")
+      .expect(401)
+      .expect(({ body }) => {
+        expect(body.code).toBe("IDENTITY_CREDENTIALS_REQUIRED");
+      });
+
+    await request(app.getHttpServer())
+      .get("/internal/identity/actor")
+      .set("x-employee-id", "E001")
+      .set("x-session-id", "session-1")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(Object.keys(body).sort()).toEqual(
+          [
+            "departmentIds",
+            "displayName",
+            "employeeId",
+            "permissions",
+            "primaryDepartmentId",
+            "roleCodes",
+            "sessionId",
+          ].sort(),
+        );
+        expect(body).not.toHaveProperty("passwordHash");
+        expect(body).not.toHaveProperty("status");
+        expect(body).not.toHaveProperty("email");
+      });
+
+    await app.close();
+  });
+
   it("rate-limits the password login endpoint by IP (6th attempt returns 429)", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [

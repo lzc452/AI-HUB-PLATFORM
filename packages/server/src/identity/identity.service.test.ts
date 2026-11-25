@@ -745,6 +745,53 @@ describe("IdentityService", () => {
     ).rejects.toThrow("SESSION_INVALID");
   });
 
+  it("actor 上下文只含会话轮廓白名单字段，不回传密码哈希等内部状态", async () => {
+    const repository = new MemoryIdentityRepository();
+    await repository.createDepartment({
+      departmentId: "dept-a",
+      name: "研发部",
+      parentDepartmentId: null,
+      source: "local",
+    });
+    await repository.createEmployee({
+      employeeId: "E008",
+      displayName: "Mia",
+      primaryDepartmentId: "dept-a",
+      status: "active",
+      passwordHash: "secret-hash",
+    });
+    repository.sessions.push({
+      sessionId: "session-8",
+      employeeId: "E008",
+      deviceLabel: "browser",
+      expiresAt: new Date(Date.now() + 60_000),
+      revokedAt: null,
+    });
+    await repository.assignRole("E008", "employee");
+    const service = new IdentityService(repository);
+
+    const actor = await service.getActorContext("E008", "session-8");
+
+    expect(Object.keys(actor).sort()).toEqual(
+      [
+        "departmentIds",
+        "displayName",
+        "employeeId",
+        "permissions",
+        "primaryDepartmentId",
+        "roleCodes",
+        "sessionId",
+      ].sort(),
+    );
+    expect(
+      (actor as unknown as Record<string, unknown>).passwordHash,
+    ).toBeUndefined();
+    expect(
+      (actor as unknown as Record<string, unknown>).status,
+    ).toBeUndefined();
+    expect((actor as unknown as Record<string, unknown>).email).toBeUndefined();
+  });
+
   it("only logs out the session belonging to the current actor", async () => {
     const repository = new MemoryIdentityRepository();
     await repository.createEmployee({

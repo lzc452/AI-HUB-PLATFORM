@@ -755,8 +755,22 @@ export class IdentityController {
   @ApiIdentityHeaders()
   @ApiOkResponse({ description: "调用者上下文", type: ActorContextDto })
   @ApiProblemResponses([400, 401, 403])
-  getActor(@CurrentActor() actor: ActorContext) {
-    return actor;
+  getActor(@CurrentActor() actor: ActorContext): ActorContext {
+    // 白名单投影：只回传会话轮廓的七个证据字段，剥离任何内部附加字段；
+    // 数组拷贝避免把内部 actor 引用直接暴露到响应边界。
+    return {
+      employeeId: actor.employeeId,
+      ...(actor.displayName === undefined
+        ? {}
+        : { displayName: actor.displayName }),
+      roleCodes: [...actor.roleCodes],
+      ...(actor.permissions === undefined
+        ? {}
+        : { permissions: [...actor.permissions] }),
+      departmentIds: [...actor.departmentIds],
+      primaryDepartmentId: actor.primaryDepartmentId,
+      sessionId: actor.sessionId,
+    };
   }
 
   @Post("/logout")
