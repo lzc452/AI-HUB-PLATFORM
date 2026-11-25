@@ -287,6 +287,10 @@ describe("Portal 公开读端点匿名访问", () => {
     await request(app.getHttpServer())
       .get("/internal/portal/dashboard/stars")
       .expect(401);
+    await request(app.getHttpServer())
+      .post("/internal/portal/skill/S-1/favorite")
+      .send({ active: true })
+      .expect(401);
   });
 
   it("发布草稿读取/续编/版本/提交路由匿名访问均 401，不触达服务层", async () => {

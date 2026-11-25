@@ -522,3 +522,32 @@ describe("PortalController 发布路由登录态委托（匿名 401 由 Permissi
     expect(withdraw).toHaveBeenCalledWith(actor, "skill", "S-1", "不再维护");
   });
 });
+
+describe("T-P5-034 收藏 toggle 与收藏列表委托", () => {
+  it("收藏把登录 actor/类型/id/active 透传服务层", async () => {
+    const favorite = vi.fn(async () => ({
+      resourceId: "S-1",
+      resourceType: "skill" as const,
+      active: true,
+    }));
+    const controller = createController({ favorite });
+
+    await controller.favorite(actor, "skill", "S-1", { active: true });
+
+    expect(favorite).toHaveBeenCalledWith(actor, "skill", "S-1", true);
+  });
+
+  it("收藏列表把登录 actor 与归一化分页透传服务层", async () => {
+    const stars = vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 2,
+      pageSize: 12,
+    }));
+    const controller = createController({ stars });
+
+    await controller.stars(actor, { page: "2", pageSize: "12" } as never);
+
+    expect(stars).toHaveBeenCalledWith(actor, 2, 12);
+  });
+});

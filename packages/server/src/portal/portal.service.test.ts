@@ -172,6 +172,13 @@ function createRepository(
     getSkillPackage: vi.fn(async () => null),
     saveVersion: vi.fn(async () => undefined),
     transition: vi.fn(async (_actor, _type, _id, _from, to) => resource(to)),
+    setFavorite: vi.fn(async (_actor, _type, _id, active) => active),
+    listFavorites: vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    })),
     ...overrides,
   } as unknown as KyselyPortalRepository;
 }
@@ -589,6 +596,101 @@ describe("T-P4-033 作者侧动作入口权限闸门", () => {
       service.withdraw(other, "skill", resource("published").resourceId),
     ).rejects.toThrow("PORTAL_RESOURCE_OWNER_REQUIRED");
     expect(repository.transition).not.toHaveBeenCalled();
+  });
+});
+
+describe("T-P5-034 收藏 toggle 往返与收藏列表读模型", () => {
+  it("收藏（active=true）返回三字段并把 actor/类型/id/动作传给仓储", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.favorite(
+      owner,
+      "skill",
+      resource("published").resourceId,
+      true,
+    );
+
+    expect(result).toEqual({
+      resourceId: resource("published").resourceId,
+      resourceType: "skill",
+      active: true,
+    });
+    expect(repository.setFavorite).toHaveBeenCalledWith(
+      owner,
+      "skill",
+      resource("published").resourceId,
+      true,
+    );
+  });
+
+  it("取消收藏（active=false）往返同一响应形状", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.favorite(
+      owner,
+      "plugin",
+      resource("published").resourceId,
+      false,
+    );
+
+    expect(result).toEqual({
+      resourceId: resource("published").resourceId,
+      resourceType: "plugin",
+      active: false,
+    });
+    expect(repository.setFavorite).toHaveBeenCalledWith(
+      owner,
+      "plugin",
+      resource("published").resourceId,
+      false,
+    );
+  });
+
+  it("资源不存在抛 NOT_FOUND，不触达收藏写分支", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => null),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.favorite(owner, "skill", "missing-resource", true),
+    ).rejects.toThrow("PORTAL_RESOURCE_NOT_FOUND");
+    expect(repository.setFavorite).not.toHaveBeenCalled();
+  });
+
+  it("非 published 草稿不可被收藏，抛 NOT_FOUND", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("draft")),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.favorite(owner, "skill", resource("draft").resourceId, true),
+    ).rejects.toThrow("PORTAL_RESOURCE_NOT_FOUND");
+    expect(repository.setFavorite).not.toHaveBeenCalled();
+  });
+
+  it("收藏列表把登录 actor 与分页透传给仓储", async () => {
+    const repository = createRepository({
+      listFavorites: vi.fn(async () => ({
+        items: [],
+        total: 1,
+        page: 2,
+        pageSize: 12,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.stars(owner, 2, 12);
+
+    expect(repository.listFavorites).toHaveBeenCalledWith(owner, 2, 12);
+    expect(result).toEqual({ items: [], total: 1, page: 2, pageSize: 12 });
   });
 });
 
