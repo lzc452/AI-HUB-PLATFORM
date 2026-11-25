@@ -692,6 +692,23 @@ describe("T-P5-034 收藏 toggle 往返与收藏列表读模型", () => {
     expect(repository.listFavorites).toHaveBeenCalledWith(owner, 2, 12);
     expect(result).toEqual({ items: [], total: 1, page: 2, pageSize: 12 });
   });
+
+  it("空收藏列表原样回传空 items 与 total 0 信封", async () => {
+    const repository = createRepository({
+      listFavorites: vi.fn(async () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.stars(owner, 1, 20);
+
+    expect(repository.listFavorites).toHaveBeenCalledWith(owner, 1, 20);
+    expect(result).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
+  });
 });
 
 describe("Portal app 生命周期委托", () => {
