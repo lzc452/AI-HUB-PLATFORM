@@ -255,6 +255,31 @@ export class DashboardCommentsQueryDto {
   pageSize?: string;
 }
 
+/** 技能文件树清单查询；`version` 缺省取当前版本，无 namespace 列证据。 */
+export class PortalSkillFilesQueryDto {
+  @IsOptional()
+  @IsString()
+  version?: string;
+}
+
+/** 技能单文件预览查询；`path` 为表内 `name`，不含目录层级。 */
+export class PortalSkillFileQueryDto {
+  @IsOptional()
+  @IsString()
+  version?: string;
+
+  @IsOptional()
+  @IsString()
+  path?: string;
+}
+
+export function toPortalVersionLabel(
+  query: PortalSkillFilesQueryDto | PortalSkillFileQueryDto,
+): string | null {
+  const version = query.version?.trim();
+  return version === undefined || version === "" ? null : version;
+}
+
 export function toPortalListInput(query: PortalListQueryDto): PortalListInput {
   const keyword = query.q ?? query.query;
   const category = query.category?.trim();

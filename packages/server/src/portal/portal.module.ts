@@ -3,6 +3,7 @@ import { Module, type DynamicModule } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { APPLICATION_SERVICE } from "../application/application.tokens.js";
 import type { ApplicationService } from "../application/application.service.js";
+import type { ReadableObjectStoragePort } from "../application/storage.port.js";
 import { NotificationModule } from "../notification/notification.module.js";
 import type { NotificationService } from "../notification/notification.service.js";
 import { NOTIFICATION_SERVICE } from "../notification/notification.tokens.js";
@@ -18,6 +19,7 @@ export class PortalModule {
   static register(
     database: Kysely<DatabaseSchema>,
     applicationModule: DynamicModule,
+    objectStorage?: ReadableObjectStoragePort,
   ): DynamicModule {
     const repository = new KyselyPortalRepository(database);
     const catalogRepository = new KyselyCatalogRepository(database);
@@ -37,6 +39,7 @@ export class PortalModule {
               portalRepository,
               applications,
               catalogRepository,
+              objectStorage,
             ),
           inject: [KyselyPortalRepository, APPLICATION_SERVICE],
         },

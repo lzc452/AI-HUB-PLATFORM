@@ -7,6 +7,7 @@ import {
 } from "@ai-hub/contracts";
 import { DraftValidationError } from "../application/application.service.js";
 import type { ApplicationService } from "../application/application.service.js";
+import type { ReadableObjectStoragePort } from "../application/storage.port.js";
 import { KyselyPortalRepository } from "./portal.repository.js";
 import type {
   DashboardCommentQuery,
@@ -15,15 +16,53 @@ import type {
   PortalListInput,
   PortalNativeDraftInput,
   PortalResourceType,
+  PortalSkillFileItem,
+  PortalSkillFilePreview,
   PortalVersionInput,
   PortalApplicationDraftDetail,
 } from "./portal.types.js";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const versionPattern = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
+/** 文本预览内存上限：超出部分截断，不落盘、不回外流。 */
+const PREVIEW_TEXT_MAX_BYTES = 256 * 1024;
+const TEXT_MIME_PATTERN =
+  /^(text\/|application\/json|application\/xml|application\/yaml|application\/x-yaml)/;
+const TEXT_EXTENSION_PATTERN =
+  /\.(md|markdown|txt|json|js|ts|tsx|jsx|yaml|yml|xml|csv|log|sh|py|sql)$/i;
+
 const defaultApproveComment = "由 AI Hub Portal 审核通过";
 const defaultRequestChangesComment = "由 AI Hub Portal 请求修改";
 const defaultWithdrawReason = "由 AI Hub Portal 发起下架";
+
+/** 文件表为扁平 `name` 列：拒绝目录分隔符、逃逸段与空路径，防路径穿越。 */
+function assertSafeSkillFilePath(path: string): void {
+  if (
+    path.length === 0 ||
+    /[\\/\0]/.test(path) ||
+    path === ".." ||
+    path === "." ||
+    path.startsWith("..")
+  ) {
+    throw new Error("PORTAL_FILE_PATH_INVALID");
+  }
+}
+
+function isSkillFileText(mimeType: string, name: string): boolean {
+  return TEXT_MIME_PATTERN.test(mimeType) || TEXT_EXTENSION_PATTERN.test(name);
+}
+
+function skillFileLanguage(mimeType: string, name: string): string | undefined {
+  if (mimeType.includes("markdown") || /\.(md|markdown)$/i.test(name))
+    return "markdown";
+  if (mimeType.includes("json") || name.endsWith(".json")) return "json";
+  if (mimeType.includes("typescript") || /\.(ts|tsx)$/i.test(name))
+    return "typescript";
+  if (mimeType.includes("javascript") || /\.(js|jsx)$/i.test(name))
+    return "javascript";
+  if (mimeType.includes("text")) return "text";
+  return undefined;
+}
 
 type ApplicationLifecycleService = Pick<
   ApplicationService,
@@ -70,6 +109,7 @@ export class PortalService {
     private readonly repository: KyselyPortalRepository,
     private readonly applications?: ApplicationLifecycleService,
     private readonly categoriesCatalog?: PortalCategoryCatalogPort,
+    private readonly objectStorage?: ReadableObjectStoragePort,
   ) {}
 
   async home(actor: ActorContext | null) {
@@ -125,6 +165,77 @@ export class PortalService {
     );
     if (resource === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
     return resource;
+  }
+
+  async skillFiles(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    versionLabel: string | null,
+  ) {
+    const items = await this.repository.listSkillFiles(
+      actor,
+      ownerEmployeeId,
+      slug,
+      versionLabel,
+    );
+    return { items, total: items.length };
+  }
+
+  async skillFilePreview(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    path: string,
+    versionLabel: string | null,
+  ): Promise<PortalSkillFilePreview> {
+    assertSafeSkillFilePath(path);
+    const file = await this.repository.findSkillFile(
+      actor,
+      ownerEmployeeId,
+      slug,
+      path,
+      versionLabel,
+    );
+    if (file === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+
+    const binary = !isSkillFileText(file.mimeType, file.path);
+    if (binary || file.scanStatus !== "passed") {
+      return this.previewWithoutContent(file, binary);
+    }
+    if (this.objectStorage === undefined) {
+      throw new Error("PORTAL_FILE_CONTENT_UNAVAILABLE");
+    }
+    const bytes = await this.objectStorage.get(file.storageKey);
+    if (bytes === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    const truncated = bytes.byteLength > PREVIEW_TEXT_MAX_BYTES;
+    const slice = truncated ? bytes.slice(0, PREVIEW_TEXT_MAX_BYTES) : bytes;
+    const content = new TextDecoder("utf-8", { fatal: false }).decode(slice);
+    return {
+      ...this.previewWithoutContent(file, false),
+      language: skillFileLanguage(file.mimeType, file.path),
+      truncated,
+      content,
+    };
+  }
+
+  private previewWithoutContent(
+    file: PortalSkillFileItem & { storageKey: string },
+    binary: boolean,
+  ): PortalSkillFilePreview {
+    return {
+      fileId: file.fileId,
+      path: file.path,
+      sizeBytes: file.sizeBytes,
+      sha256: file.sha256,
+      mimeType: file.mimeType,
+      scanStatus: file.scanStatus,
+      version: file.version,
+      language: undefined,
+      binary,
+      truncated: false,
+      content: null,
+    };
   }
 
   async createDraft(actor: ActorContext, input: PortalDraftInput) {

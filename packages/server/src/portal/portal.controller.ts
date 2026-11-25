@@ -36,12 +36,15 @@ import {
   PortalCategoryListResponseDto,
   PortalListQueryDto,
   PortalReviewRequestDto,
+  PortalSkillFileQueryDto,
+  PortalSkillFilesQueryDto,
   PortalWithdrawRequestDto,
   PortalApplicationDraftDetailDto,
   PortalHuntEntryDto,
   UpdatePortalDraftDto,
   toDashboardCommentQuery,
   toPortalListInput,
+  toPortalVersionLabel,
 } from "./portal.dto.js";
 import { PortalService } from "./portal.service.js";
 import { PortalCacheControlInterceptor } from "./portal-cache-control.interceptor.js";
@@ -149,6 +152,46 @@ export class PortalController {
   ) {
     return this.call(() =>
       this.portal.detail(actor ?? null, "mcp", null, slug),
+    );
+  }
+
+  @Get("skills/:ownerEmployeeId/:slug/files")
+  @OptionalAuth()
+  @ApiOperation({ summary: "技能文件树清单（匿名只读）" })
+  skillFiles(
+    @CurrentActorOrNull() actor: ActorContext | undefined,
+    @Param("ownerEmployeeId") owner: string,
+    @Param("slug") slug: string,
+    @Query() query: PortalSkillFilesQueryDto,
+  ) {
+    return this.call(() =>
+      this.portal.skillFiles(
+        actor ?? null,
+        owner,
+        slug,
+        toPortalVersionLabel(query),
+      ),
+    );
+  }
+
+  @Get("skills/:ownerEmployeeId/:slug/file")
+  @OptionalAuth()
+  @ApiOperation({ summary: "技能单文件文本预览（匿名只读，二进制不外流）" })
+  skillFilePreview(
+    @CurrentActorOrNull() actor: ActorContext | undefined,
+    @Param("ownerEmployeeId") owner: string,
+    @Param("slug") slug: string,
+    @Query() query: PortalSkillFileQueryDto,
+  ) {
+    const path = query.path?.trim() ?? "";
+    return this.call(() =>
+      this.portal.skillFilePreview(
+        actor ?? null,
+        owner,
+        slug,
+        path,
+        toPortalVersionLabel(query),
+      ),
     );
   }
 

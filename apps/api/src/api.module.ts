@@ -173,7 +173,7 @@ export class ApiModule {
           artifactStorage,
         ),
         AnalyticsModule.register(database),
-        PortalModule.register(database, applicationModule),
+        PortalModule.register(database, applicationModule, artifactStorage),
         ...(llmGateway === undefined
           ? []
           : [LlmGatewayModule.register(database, llmGateway)]),

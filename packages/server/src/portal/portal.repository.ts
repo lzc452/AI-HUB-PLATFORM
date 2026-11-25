@@ -12,6 +12,7 @@ import type {
   PortalRepository,
   PortalResourceItem,
   PortalResourceType,
+  PortalSkillFileItem,
   PortalVersionInput,
 } from "./portal.types.js";
 import { audienceVisibilityCondition } from "../authorization/audience-visibility.js";
@@ -30,6 +31,17 @@ interface ResourceRow {
   is_favorited: boolean;
   created_at: Date;
   updated_at: Date;
+}
+
+interface SkillFileRow {
+  fileId: string;
+  path: string;
+  sizeBytes: string | number;
+  sha256: string | null;
+  mimeType: string;
+  scanStatus: "pending" | "passed" | "failed";
+  version: string;
+  storageKey?: string;
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -520,6 +532,76 @@ export class KyselyPortalRepository implements PortalRepository {
         ? await this.applicationComments(resourceId)
         : await this.nativeComments(type, resourceId);
     return rows.rows.map((row) => this.mapComment(row));
+  }
+
+  async listSkillFiles(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    versionLabel: string | null,
+  ): Promise<PortalSkillFileItem[]> {
+    const viewerEmployeeId = actor?.employeeId ?? null;
+    const canReview =
+      actor?.permissions?.includes("*") === true ||
+      actor?.permissions?.includes("application.review") === true;
+    const result = await sql<SkillFileRow>`
+      select f.skill_file_id as "fileId", f.name as "path",
+        f.size_bytes as "sizeBytes", f.sha256, f.mime_type as "mimeType",
+        f.scan_status as "scanStatus", v.version
+      from portal_skills s
+      join portal_skill_versions v on v.skill_id = s.skill_id
+      join portal_skill_files f on f.skill_version_id = v.skill_version_id
+      where s.skill_slug = ${slug}
+        and (${ownerEmployeeId}::text is null or s.owner_employee_id = ${ownerEmployeeId})
+        and (s.status = 'published' or s.owner_employee_id = ${viewerEmployeeId} or ${canReview})
+        and (${versionLabel}::text is not null or v.skill_version_id = s.current_version_id)
+        and (${versionLabel}::text is null or v.version = ${versionLabel})
+      order by f.name
+    `.execute(this.database);
+    return result.rows.map((row) => this.mapSkillFile(row));
+  }
+
+  async findSkillFile(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    path: string,
+    versionLabel: string | null,
+  ): Promise<(PortalSkillFileItem & { storageKey: string }) | null> {
+    const viewerEmployeeId = actor?.employeeId ?? null;
+    const canReview =
+      actor?.permissions?.includes("*") === true ||
+      actor?.permissions?.includes("application.review") === true;
+    const result = await sql<SkillFileRow>`
+      select f.skill_file_id as "fileId", f.name as "path",
+        f.size_bytes as "sizeBytes", f.sha256, f.mime_type as "mimeType",
+        f.scan_status as "scanStatus", v.version, f.storage_key as "storageKey"
+      from portal_skills s
+      join portal_skill_versions v on v.skill_id = s.skill_id
+      join portal_skill_files f on f.skill_version_id = v.skill_version_id
+      where s.skill_slug = ${slug}
+        and (${ownerEmployeeId}::text is null or s.owner_employee_id = ${ownerEmployeeId})
+        and (s.status = 'published' or s.owner_employee_id = ${viewerEmployeeId} or ${canReview})
+        and f.name = ${path}
+        and (${versionLabel}::text is not null or v.skill_version_id = s.current_version_id)
+        and (${versionLabel}::text is null or v.version = ${versionLabel})
+      limit 1
+    `.execute(this.database);
+    const row = result.rows[0];
+    if (row === undefined) return null;
+    return { ...this.mapSkillFile(row), storageKey: row.storageKey ?? "" };
+  }
+
+  private mapSkillFile(row: SkillFileRow): PortalSkillFileItem {
+    return {
+      fileId: row.fileId,
+      path: row.path,
+      sizeBytes: toNumber(row.sizeBytes),
+      sha256: row.sha256,
+      mimeType: row.mimeType,
+      scanStatus: row.scanStatus,
+      version: row.version,
+    };
   }
 
   async createComment(

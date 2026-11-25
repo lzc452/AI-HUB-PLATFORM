@@ -176,6 +176,49 @@ describe("Portal 公开读端点匿名访问", () => {
     const lastInput = listInputs[listInputs.length - 1];
     expect(lastInput?.ownerEmployeeId).toBe("E-OWNER");
   });
+
+  it("匿名读取技能文件树清单，返回 path/size/sha256 条目", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skills/E-OWNER/doc-helper/files")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.total).toBe(1);
+        expect(body.items[0]).toMatchObject({
+          path: "SKILL.md",
+          sizeBytes: 1024,
+          sha256: "digest",
+          version: "1.0.0",
+        });
+      });
+  });
+
+  it("匿名读取单文件 Markdown 预览，返回内容与文件树上下文", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skills/E-OWNER/doc-helper/file?path=SKILL.md")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.path).toBe("SKILL.md");
+        expect(body.binary).toBe(false);
+        expect(body.truncated).toBe(false);
+        expect(body.content).toBe("# 文档助手");
+      });
+  });
+
+  it("文件不存在返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skills/E-OWNER/doc-helper/file?path=missing.md")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_RESOURCE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
+  it("路径穿越非法路径返回 400", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skills/E-OWNER/doc-helper/file?path=../SKILL.md")
+      .expect(400);
+  });
 });
 
 async function createApp(
@@ -242,6 +285,44 @@ async function createApp(
     },
     async skillPackages() {
       return [];
+    },
+    async skillFiles() {
+      return {
+        items: [
+          {
+            fileId: "F-1",
+            path: "SKILL.md",
+            sizeBytes: 1024,
+            sha256: "digest",
+            mimeType: "text/markdown",
+            scanStatus: "passed",
+            version: "1.0.0",
+          },
+        ],
+        total: 1,
+      };
+    },
+    async skillFilePreview(
+      _actor: TestActor | null,
+      _owner: string,
+      _slug: string,
+      path: string,
+    ) {
+      if (path === "missing.md") throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+      if (path.includes("..")) throw new Error("PORTAL_FILE_PATH_INVALID");
+      return {
+        fileId: "F-1",
+        path: "SKILL.md",
+        sizeBytes: 1024,
+        sha256: "digest",
+        mimeType: "text/markdown",
+        scanStatus: "passed",
+        version: "1.0.0",
+        language: "markdown",
+        binary: false,
+        truncated: false,
+        content: "# 文档助手",
+      };
     },
     async doc() {
       return {

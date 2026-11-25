@@ -6,7 +6,11 @@ import {
   redactPortalMetadata,
 } from "./portal.repository.js";
 import { PortalService } from "./portal.service.js";
-import type { PortalCommentItem, PortalResourceItem } from "./portal.types.js";
+import type {
+  PortalCommentItem,
+  PortalResourceItem,
+  PortalSkillFileItem,
+} from "./portal.types.js";
 
 const owner: ActorContext = {
   employeeId: "E-OWNER",
@@ -131,6 +135,8 @@ function createRepository(
       pageSize: 20,
     })),
     listComments: vi.fn(async () => []),
+    listSkillFiles: vi.fn(async () => []),
+    findSkillFile: vi.fn(async () => null),
     saveVersion: vi.fn(async () => undefined),
     transition: vi.fn(async (_actor, _type, _id, _from, to) => resource(to)),
     ...overrides,
@@ -813,5 +819,214 @@ describe("Portal 公开详情与 more/推荐读取链路", () => {
     const result = await service.listComments(null, "skill", "S-1");
 
     expect(result).toEqual(comments);
+  });
+});
+
+describe("Portal 技能文件树清单与单文件预览", () => {
+  const skillFile = (
+    over: Partial<PortalSkillFileItem & { storageKey: string }> = {},
+  ): PortalSkillFileItem & { storageKey: string } => ({
+    fileId: "F-1",
+    path: "SKILL.md",
+    sizeBytes: 12,
+    sha256: null,
+    mimeType: "text/markdown",
+    scanStatus: "passed",
+    version: "1.0.0",
+    storageKey: "skills/E-OWNER/document-helper/SKILL.md",
+    ...over,
+  });
+
+  it("匿名清单按 owner/slug/version 透传仓储，空树返回空集合", async () => {
+    const repository = createRepository({
+      listSkillFiles: vi.fn(async () => []),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.skillFiles(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      null,
+    );
+
+    expect(repository.listSkillFiles).toHaveBeenCalledWith(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      null,
+    );
+    expect(result).toEqual({ items: [], total: 0 });
+  });
+
+  it("清单条目原样投影 path/size/sha256/mime/version", async () => {
+    const item = skillFile({ sha256: "abc", sizeBytes: 2048 });
+    const repository = createRepository({
+      listSkillFiles: vi.fn(async () => [item]),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.skillFiles(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "2.0",
+    );
+
+    expect(result.total).toBe(1);
+    expect(result.items[0]).toMatchObject({
+      path: "SKILL.md",
+      sizeBytes: 2048,
+      sha256: "abc",
+      version: "1.0.0",
+    });
+  });
+
+  it("已通过扫描的 Markdown 文本读取并解码为预览内容", async () => {
+    const storage = { get: vi.fn(async () => Buffer.from("# 文档助手")) };
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () => skillFile()),
+    });
+    const service = new PortalService(
+      repository,
+      undefined,
+      undefined,
+      storage as never,
+    );
+
+    const result = await service.skillFilePreview(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "SKILL.md",
+      null,
+    );
+
+    expect(result.binary).toBe(false);
+    expect(result.truncated).toBe(false);
+    expect(result.language).toBe("markdown");
+    expect(result.content).toBe("# 文档助手");
+    expect(storage.get).toHaveBeenCalledWith(
+      "skills/E-OWNER/document-helper/SKILL.md",
+    );
+  });
+
+  it("二进制文件不读存储、content 为 null", async () => {
+    const storage = { get: vi.fn(async () => new Uint8Array([1, 2, 3])) };
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () =>
+        skillFile({ mimeType: "image/png", path: "logo.png" }),
+      ),
+    });
+    const service = new PortalService(
+      repository,
+      undefined,
+      undefined,
+      storage as never,
+    );
+
+    const result = await service.skillFilePreview(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "logo.png",
+      null,
+    );
+
+    expect(result.binary).toBe(true);
+    expect(result.content).toBeNull();
+    expect(storage.get).not.toHaveBeenCalled();
+  });
+
+  it("超上限文本截断并标记 truncated，不抛错", async () => {
+    const big = new Uint8Array(256 * 1024 + 8);
+    big.fill(97);
+    const storage = { get: vi.fn(async () => big) };
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () =>
+        skillFile({ sizeBytes: big.byteLength }),
+      ),
+    });
+    const service = new PortalService(
+      repository,
+      undefined,
+      undefined,
+      storage as never,
+    );
+
+    const result = await service.skillFilePreview(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "SKILL.md",
+      null,
+    );
+
+    expect(result.truncated).toBe(true);
+    expect(result.content?.length).toBe(256 * 1024);
+  });
+
+  it("路径穿越/分隔符/空路径拒绝并抛非法路径错误", async () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+
+    for (const path of ["../SKILL.md", "/etc/passwd", "a\\b.md", "..", ""]) {
+      await expect(
+        service.skillFilePreview(null, "E-OWNER", "doc-helper", path, null),
+      ).rejects.toThrow("PORTAL_FILE_PATH_INVALID");
+    }
+    expect(repository.findSkillFile).not.toHaveBeenCalled();
+  });
+
+  it("文件不存在或不可见抛 NOT_FOUND", async () => {
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () => null),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.skillFilePreview(
+        null,
+        "E-OWNER",
+        "doc-helper",
+        "MISSING.md",
+        null,
+      ),
+    ).rejects.toThrow("PORTAL_RESOURCE_NOT_FOUND");
+  });
+
+  it("存储未装配时文本预览抛内容不可用，不外流", async () => {
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () => skillFile()),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.skillFilePreview(null, "E-OWNER", "doc-helper", "SKILL.md", null),
+    ).rejects.toThrow("PORTAL_FILE_CONTENT_UNAVAILABLE");
+  });
+
+  it("扫描未通过的文件不读存储，content 为 null", async () => {
+    const storage = { get: vi.fn(async () => Buffer.from("x")) };
+    const repository = createRepository({
+      findSkillFile: vi.fn(async () => skillFile({ scanStatus: "pending" })),
+    });
+    const service = new PortalService(
+      repository,
+      undefined,
+      undefined,
+      storage as never,
+    );
+
+    const result = await service.skillFilePreview(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "SKILL.md",
+      null,
+    );
+
+    expect(result.content).toBeNull();
+    expect(storage.get).not.toHaveBeenCalled();
   });
 });

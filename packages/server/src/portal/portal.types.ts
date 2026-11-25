@@ -129,6 +129,25 @@ export interface DashboardCommentQuery {
   pageSize: number;
 }
 
+/** `portal_skill_files` 清单条目；表内只有 `name`，无目录层级列，path 即文件名。 */
+export interface PortalSkillFileItem {
+  fileId: string;
+  path: string;
+  sizeBytes: number;
+  sha256: string | null;
+  mimeType: string;
+  scanStatus: "pending" | "passed" | "failed";
+  version: string;
+}
+
+/** 单文件 Markdown/文本预览；二进制与超限时 content 为 null，不回外流。 */
+export interface PortalSkillFilePreview extends PortalSkillFileItem {
+  language: string | undefined;
+  binary: boolean;
+  truncated: boolean;
+  content: string | null;
+}
+
 export interface PortalRepository {
   listResources(
     actor: ActorContext | null,
@@ -184,6 +203,19 @@ export interface PortalRepository {
     type: PortalResourceType,
     resourceId: string,
   ): Promise<PortalCommentItem[]>;
+  listSkillFiles(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    versionLabel: string | null,
+  ): Promise<PortalSkillFileItem[]>;
+  findSkillFile(
+    actor: ActorContext | null,
+    ownerEmployeeId: string,
+    slug: string,
+    path: string,
+    versionLabel: string | null,
+  ): Promise<(PortalSkillFileItem & { storageKey: string }) | null>;
   createComment(
     actor: ActorContext,
     type: PortalResourceType,

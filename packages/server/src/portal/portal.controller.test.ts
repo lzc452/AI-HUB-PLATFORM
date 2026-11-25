@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActorContext } from "@ai-hub/contracts";
 import { PortalController } from "./portal.controller.js";
 import type { PortalService } from "./portal.service.js";
-import type { PortalResourceItem } from "./portal.types.js";
+import type {
+  PortalResourceItem,
+  PortalSkillFilePreview,
+} from "./portal.types.js";
 
 const actor: ActorContext = {
   employeeId: "E100",
@@ -105,6 +108,80 @@ describe("PortalController 公开详情委托", () => {
 
     await expect(
       controller.comments(undefined, "bogus", "R-1"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe("PortalController 技能文件树委托", () => {
+  it("文件清单匿名以 null actor 透传 owner/slug/version", async () => {
+    const skillFiles = vi.fn(async () => ({ items: [], total: 0 }));
+    const controller = createController({ skillFiles });
+
+    await controller.skillFiles(undefined, "E-OWNER", "doc-helper", {
+      version: "1.0.0",
+    });
+
+    expect(skillFiles).toHaveBeenCalledWith(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "1.0.0",
+    );
+  });
+
+  it("文件预览匿名透传 path 与 version", async () => {
+    const preview: PortalSkillFilePreview = {
+      fileId: "F-1",
+      path: "SKILL.md",
+      sizeBytes: 12,
+      sha256: null,
+      mimeType: "text/markdown",
+      scanStatus: "passed",
+      version: "1.0.0",
+      language: "markdown",
+      binary: false,
+      truncated: false,
+      content: "# 文档助手",
+    };
+    const skillFilePreview = vi.fn(async () => preview);
+    const controller = createController({ skillFilePreview });
+
+    await controller.skillFilePreview(undefined, "E-OWNER", "doc-helper", {
+      path: "SKILL.md",
+    });
+
+    expect(skillFilePreview).toHaveBeenCalledWith(
+      null,
+      "E-OWNER",
+      "doc-helper",
+      "SKILL.md",
+      null,
+    );
+  });
+
+  it("文件 NOT_FOUND 包装为 404", async () => {
+    const skillFilePreview = vi.fn(async () => {
+      throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    });
+    const controller = createController({ skillFilePreview });
+
+    await expect(
+      controller.skillFilePreview(undefined, "E-OWNER", "doc-helper", {
+        path: "MISSING.md",
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("非法文件路径包装为 400", async () => {
+    const skillFilePreview = vi.fn(async () => {
+      throw new Error("PORTAL_FILE_PATH_INVALID");
+    });
+    const controller = createController({ skillFilePreview });
+
+    await expect(
+      controller.skillFilePreview(undefined, "E-OWNER", "doc-helper", {
+        path: "../SKILL.md",
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
