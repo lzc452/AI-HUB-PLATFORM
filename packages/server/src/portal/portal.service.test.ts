@@ -1826,3 +1826,41 @@ describe("T-P6-041 部门列表 actor 委托与空态", () => {
     expect(result).toEqual([]);
   });
 });
+
+describe("T-P6-042 部门详情资料/应用列表委托与 404", () => {
+  it("department 并发取资料与可见应用，actor 透传并原样回传 metadata", async () => {
+    const profile = {
+      departmentId: "D-1",
+      name: "平台研发部",
+      description: "",
+      metadata: { leader: "负责人", members: [] },
+    };
+    const applications = [resource("published")];
+    const repository = {
+      getDepartment: vi.fn(async () => profile),
+      listDepartmentApplications: vi.fn(async () => applications),
+    } as unknown as KyselyPortalRepository;
+    const service = new PortalService(repository);
+
+    const result = await service.department(owner, "D-1");
+
+    expect(repository.getDepartment).toHaveBeenCalledWith("D-1");
+    expect(repository.listDepartmentApplications).toHaveBeenCalledWith(
+      owner,
+      "D-1",
+    );
+    expect(result).toEqual({ ...profile, applications });
+  });
+
+  it("资料不存在抛 PORTAL_DEPARTMENT_NOT_FOUND，不泄露未发布部门", async () => {
+    const repository = {
+      getDepartment: vi.fn(async () => null),
+      listDepartmentApplications: vi.fn(async () => []),
+    } as unknown as KyselyPortalRepository;
+    const service = new PortalService(repository);
+
+    await expect(service.department(owner, "missing")).rejects.toThrow(
+      "PORTAL_DEPARTMENT_NOT_FOUND",
+    );
+  });
+});
