@@ -180,6 +180,21 @@ describe("Portal 公开读端点匿名访问", () => {
     expect(identityCalls).toHaveLength(0);
   });
 
+  it("批量命中成员保留 owner/slug/resourceId 供专区卡片链接技能详情", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/skills/batch")
+      .send({ ids: ["S-1", "missing"] })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items[0]).toMatchObject({
+          resourceId: "00000000-0000-0000-0000-000000000001",
+          ownerEmployeeId: "E-OWNER",
+          slug: "doc-helper",
+        });
+      });
+    expect(identityCalls).toHaveLength(0);
+  });
+
   it("详情下不存在独立的推荐邻居子端点（边界 404）", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps/E-OWNER/my-app/recommendations")
@@ -595,12 +610,25 @@ async function createApp(
       };
     },
     async batchSkills(_actor: TestActor | null, input: { ids: string[] }) {
+      const items = input.ids
+        .filter((id) => id === "S-1")
+        .map(() => ({
+          resourceId: "00000000-0000-0000-0000-000000000001",
+          resourceType: "skill",
+          ownerEmployeeId: "E-OWNER",
+          ownerName: "负责人",
+          slug: "doc-helper",
+          name: "文档助手",
+          summary: "帮助员工整理文档",
+          status: "published",
+          metadata: {},
+          favoriteCount: 0,
+          isFavorited: false,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        }));
       const missing = input.ids.filter((id) => id !== "S-1");
-      return {
-        count: input.ids.length - missing.length,
-        items: [],
-        missing,
-      };
+      return { count: items.length, items, missing };
     },
     async hunt() {
       return [];

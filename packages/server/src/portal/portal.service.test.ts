@@ -1373,3 +1373,24 @@ describe("PortalService 专家包列表/详情/批量只读", () => {
     expect(repository.findResourceById).not.toHaveBeenCalled();
   });
 });
+
+describe("T-P3-028 精选专区批量成员链接字段", () => {
+  it("批量成员保留详情链接所需 ownerEmployeeId/slug/resourceId，未命中进 missing", async () => {
+    const visible = resource("published");
+    const repository = createRepository({
+      findResourceById: vi.fn(async (_actor, _type, id) =>
+        id === "S-1" ? visible : null,
+      ),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.batchSkills(null, { ids: ["S-1", "missing"] });
+
+    expect(result.items[0]).toMatchObject({
+      resourceId: visible.resourceId,
+      ownerEmployeeId: visible.ownerEmployeeId,
+      slug: visible.slug,
+    });
+    expect(result.missing).toEqual(["missing"]);
+  });
+});
