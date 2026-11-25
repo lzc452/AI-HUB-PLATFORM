@@ -403,6 +403,135 @@ describe("PortalService", () => {
   });
 });
 
+describe("T-P4-032 原生资源状态机与只读时间线边界", () => {
+  it("下架后重新提交仍从 withdrawn 进入审核", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("withdrawn")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.submit(
+      owner,
+      "skill",
+      resource("withdrawn").resourceId,
+    );
+
+    expect(result.status).toBe("in_review");
+    expect(repository.transition).toHaveBeenCalledWith(
+      owner,
+      "skill",
+      resource("withdrawn").resourceId,
+      ["draft", "withdrawn"],
+      "in_review",
+    );
+  });
+
+  it("审核人驳回待审资源回到草稿状态", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("in_review")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.requestChanges(
+      reviewer,
+      "skill",
+      resource("in_review").resourceId,
+    );
+
+    expect(result.status).toBe("draft");
+    expect(repository.transition).toHaveBeenCalledWith(
+      reviewer,
+      "skill",
+      resource("in_review").resourceId,
+      ["in_review"],
+      "draft",
+    );
+  });
+
+  it("所有者可把已批准资源发布上线", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("approved")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.publish(
+      owner,
+      "skill",
+      resource("approved").resourceId,
+    );
+
+    expect(result.status).toBe("published");
+    expect(repository.transition).toHaveBeenCalledWith(
+      owner,
+      "skill",
+      resource("approved").resourceId,
+      ["approved"],
+      "published",
+    );
+  });
+
+  it("所有者可下架已发布资源", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.withdraw(
+      owner,
+      "skill",
+      resource("published").resourceId,
+    );
+
+    expect(result.status).toBe("withdrawn");
+    expect(repository.transition).toHaveBeenCalledWith(
+      owner,
+      "skill",
+      resource("published").resourceId,
+      ["published", "in_review", "approved"],
+      "withdrawn",
+    );
+  });
+
+  it("非所有者不能提交他人草稿", async () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+    const other = { ...owner, employeeId: "E-OTHER", permissions: [] };
+
+    await expect(
+      service.submit(other, "skill", resource("draft").resourceId),
+    ).rejects.toThrow("PORTAL_RESOURCE_OWNER_REQUIRED");
+    expect(repository.transition).not.toHaveBeenCalled();
+  });
+
+  it("无审核权限不能批准或驳回", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("in_review")),
+    });
+    const service = new PortalService(repository);
+    const plain = { ...reviewer, permissions: [] };
+
+    await expect(
+      service.approve(plain, "skill", resource("in_review").resourceId),
+    ).rejects.toThrow("PORTAL_REVIEW_FORBIDDEN");
+    await expect(
+      service.requestChanges(plain, "skill", resource("in_review").resourceId),
+    ).rejects.toThrow("PORTAL_REVIEW_FORBIDDEN");
+  });
+
+  it("状态不在允许来源集合时冲突错误原样透传，不猜测流转", async () => {
+    const repository = createRepository({
+      transition: vi.fn(async () => {
+        throw new Error("PORTAL_RESOURCE_STATE_CONFLICT");
+      }),
+    });
+    const service = new PortalService(repository);
+
+    await expect(
+      service.submit(owner, "skill", resource("archived").resourceId),
+    ).rejects.toThrow("PORTAL_RESOURCE_STATE_CONFLICT");
+  });
+});
+
 describe("Portal app 生命周期委托", () => {
   it("创建 app 时通过 ApplicationService 保存完整草稿，不写 Portal 仓储", async () => {
     const repository = createRepository({
