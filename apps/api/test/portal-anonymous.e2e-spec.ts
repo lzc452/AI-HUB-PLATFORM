@@ -105,6 +105,12 @@ describe("Portal 公开读端点匿名访问", () => {
       .expect(404);
   });
 
+  it("评测端点未注册：TRACE 五维评测无后端来源，返回 404", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/S-1/evaluation")
+      .expect(404);
+  });
+
   it("携带有效会话时解析 actor 并返回个性化数据", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps")
