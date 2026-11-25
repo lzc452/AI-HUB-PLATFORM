@@ -107,8 +107,39 @@ describe("PortalController 公开详情委托", () => {
     const controller = createController({ listComments });
 
     await expect(
-      controller.comments(undefined, "bogus", "R-1"),
+      controller.comments(undefined, "bogus", "R-1", {}),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe("PortalController 评论列表委托", () => {
+  it("匿名以 null actor 透传类型/资源与排序", async () => {
+    const listComments = vi.fn(async () => []);
+    const controller = createController({ listComments });
+
+    await controller.comments(undefined, "skill", "S-1", { sort: "new" });
+
+    expect(listComments).toHaveBeenCalledWith(null, "skill", "S-1", "new");
+  });
+
+  it("未传排序时以 null 透传", async () => {
+    const listComments = vi.fn(async () => []);
+    const controller = createController({ listComments });
+
+    await controller.comments(undefined, "skill", "S-1", {});
+
+    expect(listComments).toHaveBeenCalledWith(null, "skill", "S-1", null);
+  });
+
+  it("资源不存在包装为 404", async () => {
+    const listComments = vi.fn(async () => {
+      throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    });
+    const controller = createController({ listComments });
+
+    await expect(
+      controller.comments(undefined, "skill", "MISSING", {}),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

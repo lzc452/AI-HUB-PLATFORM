@@ -526,11 +526,12 @@ export class KyselyPortalRepository implements PortalRepository {
   async listComments(
     type: PortalResourceType,
     resourceId: string,
+    sort?: "new" | null,
   ): Promise<PortalCommentItem[]> {
     const rows =
       type === "app"
-        ? await this.applicationComments(resourceId)
-        : await this.nativeComments(type, resourceId);
+        ? await this.applicationComments(resourceId, sort)
+        : await this.nativeComments(type, resourceId, sort);
     return rows.rows.map((row) => this.mapComment(row));
   }
 
@@ -1131,7 +1132,8 @@ export class KyselyPortalRepository implements PortalRepository {
       : this.findResource(actor, type, null, value);
   }
 
-  private applicationComments(resourceId: string) {
+  private applicationComments(resourceId: string, sort?: "new" | null) {
+    const direction = sort === "new" ? sql`desc` : sql`asc`;
     return sql<CommentRow>`
       select c.comment_id, 'app'::text as resource_type, c.application_id as resource_id,
         a.name as resource_name, a.application_id::text as resource_slug, a.owner_employee_id, c.body, c.parent_comment_id,
@@ -1144,12 +1146,17 @@ export class KyselyPortalRepository implements PortalRepository {
       left join application_comments p on p.comment_id = c.parent_comment_id
       left join employees pe on pe.employee_id = p.author_employee_id
       where c.application_id = ${resourceId} and c.hidden_at is null
-      order by c.created_at asc
+      order by c.created_at ${direction}
     `.execute(this.database);
   }
 
-  private nativeComments(type: PortalNativeResourceType, resourceId: string) {
+  private nativeComments(
+    type: PortalNativeResourceType,
+    resourceId: string,
+    sort?: "new" | null,
+  ) {
     const config = nativeConfig[type];
+    const direction = sort === "new" ? sql`desc` : sql`asc`;
     return sql<CommentRow>`
       select c.comment_id, c.resource_type, c.resource_id, r.name as resource_name,
         r.${sql.ref(config.slug)} as resource_slug, r.owner_employee_id, c.body, c.parent_comment_id, p.body as parent_body,
@@ -1162,7 +1169,7 @@ export class KyselyPortalRepository implements PortalRepository {
       left join portal_resource_comments p on p.comment_id = c.parent_comment_id
       left join employees pe on pe.employee_id = p.author_employee_id
       where c.resource_type = ${type} and c.resource_id = ${resourceId} and c.hidden_at is null
-      order by c.created_at asc
+      order by c.created_at ${direction}
     `.execute(this.database);
   }
 

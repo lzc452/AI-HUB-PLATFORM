@@ -202,6 +202,7 @@ export interface PortalRepository {
   listComments(
     type: PortalResourceType,
     resourceId: string,
+    sort?: "new" | null,
   ): Promise<PortalCommentItem[]>;
   listSkillFiles(
     actor: ActorContext | null,

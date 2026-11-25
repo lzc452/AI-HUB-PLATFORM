@@ -273,6 +273,21 @@ export class PortalSkillFileQueryDto {
   path?: string;
 }
 
+/** 公开评论列表排序；仅 `new`（最新）有 created_at 列证据，hot 无评分/点赞列。 */
+export class PortalCommentsQueryDto {
+  @IsOptional()
+  @IsIn(["new"])
+  sort?: string;
+}
+
+export type PortalCommentSort = "new" | null;
+
+export function toPortalCommentSort(
+  query: PortalCommentsQueryDto,
+): PortalCommentSort {
+  return query.sort === "new" ? "new" : null;
+}
+
 export function toPortalVersionLabel(
   query: PortalSkillFilesQueryDto | PortalSkillFileQueryDto,
 ): string | null {

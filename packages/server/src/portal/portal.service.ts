@@ -567,6 +567,7 @@ export class PortalService {
     actor: ActorContext | null,
     type: PortalResourceType,
     resourceId: string,
+    sort: "new" | null = null,
   ) {
     const resource = await this.repository.findResourceById(
       actor,
@@ -574,7 +575,7 @@ export class PortalService {
       resourceId,
     );
     if (resource === null) throw new Error("PORTAL_RESOURCE_NOT_FOUND");
-    return this.repository.listComments(type, resourceId);
+    return this.repository.listComments(type, resourceId, sort);
   }
 
   async createComment(

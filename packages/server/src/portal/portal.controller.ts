@@ -35,6 +35,7 @@ import {
   parseResourceType,
   PortalCategoryListResponseDto,
   PortalListQueryDto,
+  PortalCommentsQueryDto,
   PortalReviewRequestDto,
   PortalSkillFileQueryDto,
   PortalSkillFilesQueryDto,
@@ -43,6 +44,7 @@ import {
   PortalHuntEntryDto,
   UpdatePortalDraftDto,
   toDashboardCommentQuery,
+  toPortalCommentSort,
   toPortalListInput,
   toPortalVersionLabel,
 } from "./portal.dto.js";
@@ -383,9 +385,15 @@ export class PortalController {
     @CurrentActorOrNull() actor: ActorContext | undefined,
     @Param("resourceType") type: string,
     @Param("resourceId") id: string,
+    @Query() query: PortalCommentsQueryDto,
   ) {
     return this.call(() =>
-      this.portal.listComments(actor ?? null, parseResourceType(type), id),
+      this.portal.listComments(
+        actor ?? null,
+        parseResourceType(type),
+        id,
+        toPortalCommentSort(query),
+      ),
     );
   }
 

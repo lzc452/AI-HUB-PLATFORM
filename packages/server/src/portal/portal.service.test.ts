@@ -80,6 +80,18 @@ const comment = (): PortalCommentItem => ({
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
 });
 
+const reply = (): PortalCommentItem => ({
+  ...comment(),
+  commentId: "C-2",
+  kind: "reply",
+  body: "回复楼中楼",
+  parentComment: {
+    commentId: "C-1",
+    body: "好",
+    author: { employeeId: "E-1", displayName: "同事" },
+  },
+});
+
 const applicationDraft: ApplicationDraft = {
   name: "文档助手",
   departmentId: "D-1",
@@ -819,6 +831,45 @@ describe("Portal 公开详情与 more/推荐读取链路", () => {
     const result = await service.listComments(null, "skill", "S-1");
 
     expect(result).toEqual(comments);
+  });
+
+  it("根评论与楼中楼条目两层投影原样保留", async () => {
+    const comments = [comment(), reply()];
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listComments: vi.fn(async () => comments),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.listComments(null, "skill", "S-1");
+
+    expect(result[0]?.kind).toBe("comment");
+    expect(result[1]?.kind).toBe("reply");
+    expect(result[1]?.parentComment?.commentId).toBe("C-1");
+  });
+
+  it("无评论时返回空列表", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listComments: vi.fn(async () => []),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.listComments(null, "skill", "S-1");
+
+    expect(result).toEqual([]);
+  });
+
+  it("sort=new 透传到仓储，匿名 null actor 不影响读链路", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+      listComments: vi.fn(async () => []),
+    });
+    const service = new PortalService(repository);
+
+    await service.listComments(null, "skill", "S-1", "new");
+
+    expect(repository.listComments).toHaveBeenCalledWith("skill", "S-1", "new");
   });
 });
 

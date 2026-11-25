@@ -219,6 +219,51 @@ describe("Portal 公开读端点匿名访问", () => {
       .get("/internal/portal/skills/E-OWNER/doc-helper/file?path=../SKILL.md")
       .expect(400);
   });
+
+  it("匿名读取评论列表，根评论与楼中楼两层结构可见", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/S-1/comments?sort=new")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toHaveLength(2);
+        expect(body[0]).toMatchObject({
+          commentId: "C-1",
+          kind: "comment",
+          parentComment: null,
+        });
+        expect(body[1]).toMatchObject({
+          commentId: "C-2",
+          kind: "reply",
+          parentComment: { commentId: "C-1" },
+        });
+      });
+  });
+
+  it("无评论资源返回空列表", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/empty/comments")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toEqual([]);
+      });
+  });
+
+  it("评论所属资源不存在返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill/missing/comments")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_RESOURCE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
+  it("匿名发表评论仍被拦截 401，写链路不降级", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/skill/S-1/comments")
+      .send({ body: "你好", parentCommentId: null })
+      .expect(401);
+  });
 });
 
 async function createApp(
@@ -331,6 +376,45 @@ async function createApp(
         summary: "介绍",
         bodyMarkdown: "",
       };
+    },
+    async listComments(
+      _actor: TestActor | null,
+      _type: string,
+      resourceId: string,
+    ) {
+      if (resourceId === "missing")
+        throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+      if (resourceId === "empty") return [];
+      return [
+        {
+          commentId: "C-1",
+          resourceType: "skill",
+          resourceId: "S-1",
+          resourceName: "文档助手",
+          resourceHref: "/skills/E-OWNER/doc-helper",
+          body: "好",
+          kind: "comment",
+          author: { employeeId: "E-1", displayName: "同事" },
+          parentComment: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          commentId: "C-2",
+          resourceType: "skill",
+          resourceId: "S-1",
+          resourceName: "文档助手",
+          resourceHref: "/skills/E-OWNER/doc-helper",
+          body: "回复楼中楼",
+          kind: "reply",
+          author: { employeeId: "E-2", displayName: "同事二" },
+          parentComment: {
+            commentId: "C-1",
+            body: "好",
+            author: { employeeId: "E-1", displayName: "同事" },
+          },
+          createdAt: "2026-01-02T00:00:00.000Z",
+        },
+      ];
     },
     async departments() {
       return [];
