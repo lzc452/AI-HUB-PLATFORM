@@ -123,6 +123,30 @@ describe("Portal 公开读端点匿名访问", () => {
       });
   });
 
+  it("无凭据 GET MCP 列表返回 200 空列表", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/mcps")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toEqual({
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: 20,
+        });
+      });
+  });
+
+  it("MCP 详情不带 owner 段，不存在返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/mcps/missing")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_RESOURCE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
   it("详情下不存在独立的推荐邻居子端点（边界 404）", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps/E-OWNER/my-app/recommendations")
@@ -156,7 +180,7 @@ describe("Portal 公开读端点匿名访问", () => {
       .set("x-employee-id", "E-stale")
       .set("x-session-id", "session-stale")
       .expect(401);
-    expect(listActors).toHaveLength(3);
+    expect(listActors).toHaveLength(4);
   });
 
   it("匿名响应带 public 缓存头与 Vary: Cookie", async () => {

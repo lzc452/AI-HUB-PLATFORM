@@ -875,6 +875,53 @@ describe("Portal 公开详情与 more/推荐读取链路", () => {
     expect(result.resourceType).toBe("plugin");
   });
 
+  it("MCP 列表匿名透传 mcp 类型到仓储，空列表原样返回", async () => {
+    const repository = createRepository({
+      listResources: vi.fn(async () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.list(null, "mcp", {
+      sortBy: "updated_at",
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(repository.listResources).toHaveBeenCalledWith(
+      null,
+      "mcp",
+      expect.objectContaining({ sortBy: "updated_at" }),
+    );
+    expect(result.items).toEqual([]);
+    expect(result.total).toBe(0);
+  });
+
+  it("MCP 详情不带 owner，匿名透传 slug 且投影类型标注为 mcp", async () => {
+    const mcpResource: PortalResourceItem = {
+      ...published,
+      resourceType: "mcp",
+    };
+    const repository = createRepository({
+      findResource: vi.fn(async () => mcpResource),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.detail(null, "mcp", null, "mcp-slug");
+
+    expect(repository.findResource).toHaveBeenCalledWith(
+      null,
+      "mcp",
+      null,
+      "mcp-slug",
+    );
+    expect(result.resourceType).toBe("mcp");
+  });
+
   it("读取评论前先校验资源可见；不可见抛 NOT_FOUND", async () => {
     const repository = createRepository({
       findResourceById: vi.fn(async () => null),

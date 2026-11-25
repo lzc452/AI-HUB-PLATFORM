@@ -174,6 +174,37 @@ describe("PortalController 插件列表/详情委托", () => {
   });
 });
 
+describe("PortalController MCP 列表/详情委托", () => {
+  it("MCP 列表匿名以 null actor 调用 service.list 并透传查询", async () => {
+    const list = vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    }));
+    const controller = createController({ list });
+
+    await controller.mcps(undefined, { sortBy: "updated_at" });
+
+    expect(list).toHaveBeenCalledWith(
+      null,
+      "mcp",
+      expect.objectContaining({ sortBy: "updated_at" }),
+    );
+  });
+
+  it("MCP 详情不带 owner 段，NOT_FOUND 包装为 404", async () => {
+    const detail = vi.fn(async () => {
+      throw new Error("PORTAL_RESOURCE_NOT_FOUND");
+    });
+    const controller = createController({ detail });
+
+    await expect(
+      controller.mcp(undefined, "missing-mcp"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe("PortalController 评论列表委托", () => {
   it("匿名以 null actor 透传类型/资源与排序", async () => {
     const listComments = vi.fn(async () => []);
