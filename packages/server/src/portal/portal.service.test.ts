@@ -1777,3 +1777,21 @@ describe("T-P3-029 静态文档占位与文档签名数据面边界", () => {
     }
   });
 });
+
+describe("T-P5-037 工作台概览 actor 隔离委托", () => {
+  it("dashboard 把登录 actor 透传仓储 dashboardSummary，原样返回计数与最近发布", async () => {
+    const summary = {
+      counts: { apps: 1, skills: 2, plugins: 0, mcps: 0, favorites: 3 },
+      recentResources: [],
+    };
+    const repository = {
+      dashboardSummary: vi.fn(async () => summary),
+    } as unknown as KyselyPortalRepository;
+    const service = new PortalService(repository);
+
+    const result = await service.dashboard(owner);
+
+    expect(repository.dashboardSummary).toHaveBeenCalledWith(owner);
+    expect(result).toEqual(summary);
+  });
+});

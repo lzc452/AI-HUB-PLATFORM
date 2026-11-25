@@ -551,3 +551,30 @@ describe("T-P5-034 收藏 toggle 与收藏列表委托", () => {
     expect(stars).toHaveBeenCalledWith(actor, 2, 12);
   });
 });
+
+describe("T-P5-037 个人工作台概览委托", () => {
+  it("登录 actor 原样透传 dashboard 服务，计数与最近发布原样返回", async () => {
+    const summary = {
+      counts: { apps: 1, skills: 2, plugins: 0, mcps: 0, favorites: 3 },
+      recentResources: [],
+    };
+    const dashboard = vi.fn(async () => summary);
+    const controller = createController({ dashboard });
+
+    const result = await controller.dashboard(actor);
+
+    expect(dashboard).toHaveBeenCalledWith(actor);
+    expect(result).toEqual(summary);
+  });
+
+  it("仓储读取失败包装为 400", async () => {
+    const dashboard = vi.fn(async () => {
+      throw new Error("PORTAL_DASHBOARD_READ_FAILED");
+    });
+    const controller = createController({ dashboard });
+
+    await expect(controller.dashboard(actor)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});
