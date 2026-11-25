@@ -532,6 +532,66 @@ describe("T-P4-032 原生资源状态机与只读时间线边界", () => {
   });
 });
 
+describe("T-P4-033 作者侧动作入口权限闸门", () => {
+  it("无创建权限不能建立发布草稿", async () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+    const plain = { ...owner, permissions: [] };
+
+    await expect(
+      service.createDraft(plain, {
+        resourceType: "skill",
+        slug: "plain-draft",
+        name: "普通用户草稿",
+        summary: "用于验证创建权限闸门",
+      }),
+    ).rejects.toThrow("PORTAL_PUBLISH_FORBIDDEN");
+    expect(repository.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("非所有者不能更新他人草稿", async () => {
+    const updateDraft = vi.fn(async () => resource("draft"));
+    const repository = createRepository({ updateDraft });
+    const service = new PortalService(repository);
+    const other = { ...owner, employeeId: "E-OTHER", permissions: [] };
+
+    await expect(
+      service.updateDraft(other, "skill", resource("draft").resourceId, {
+        slug: "foreign-draft",
+        name: "他人草稿",
+        summary: "用于验证续编归属闸门",
+      }),
+    ).rejects.toThrow("PORTAL_RESOURCE_OWNER_REQUIRED");
+    expect(updateDraft).not.toHaveBeenCalled();
+  });
+
+  it("非所有者且无发布权限不能发布他人资源", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("approved")),
+    });
+    const service = new PortalService(repository);
+    const other = { ...owner, employeeId: "E-OTHER", permissions: [] };
+
+    await expect(
+      service.publish(other, "skill", resource("approved").resourceId),
+    ).rejects.toThrow("PORTAL_RESOURCE_OWNER_REQUIRED");
+    expect(repository.transition).not.toHaveBeenCalled();
+  });
+
+  it("非所有者不能下架他人原生资源", async () => {
+    const repository = createRepository({
+      findResourceById: vi.fn(async () => resource("published")),
+    });
+    const service = new PortalService(repository);
+    const other = { ...owner, employeeId: "E-OTHER", permissions: [] };
+
+    await expect(
+      service.withdraw(other, "skill", resource("published").resourceId),
+    ).rejects.toThrow("PORTAL_RESOURCE_OWNER_REQUIRED");
+    expect(repository.transition).not.toHaveBeenCalled();
+  });
+});
+
 describe("Portal app 生命周期委托", () => {
   it("创建 app 时通过 ApplicationService 保存完整草稿，不写 Portal 仓储", async () => {
     const repository = createRepository({

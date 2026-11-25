@@ -468,4 +468,57 @@ describe("PortalController 发布路由登录态委托（匿名 401 由 Permissi
 
     expect(submit).toHaveBeenCalledWith(actor, "app", "A-1");
   });
+
+  it("更新草稿把登录 actor/类型/id/请求体透传服务层", async () => {
+    const updateDraft = vi.fn(async () => resourceItem);
+    const controller = createController({ updateDraft });
+    const body = { slug: "my-app", name: "我的应用", summary: "摘要" };
+
+    await controller.updateDraft(actor, "skill", "S-1", body);
+
+    expect(updateDraft).toHaveBeenCalledWith(actor, "skill", "S-1", body);
+  });
+
+  it("批准动作把登录 actor/类型/id/意见透传服务层", async () => {
+    const approve = vi.fn(async () => resourceItem);
+    const controller = createController({ approve });
+
+    await controller.approve(actor, "skill", "S-1", { comment: "同意" });
+
+    expect(approve).toHaveBeenCalledWith(actor, "skill", "S-1", "同意");
+  });
+
+  it("要求修改动作把登录 actor/类型/id/意见透传服务层", async () => {
+    const requestChanges = vi.fn(async () => resourceItem);
+    const controller = createController({ requestChanges });
+
+    await controller.requestChanges(actor, "skill", "S-1", {
+      comment: "请补充",
+    });
+
+    expect(requestChanges).toHaveBeenCalledWith(
+      actor,
+      "skill",
+      "S-1",
+      "请补充",
+    );
+  });
+
+  it("发布动作把登录 actor/类型/id 透传服务层", async () => {
+    const publish = vi.fn(async () => resourceItem);
+    const controller = createController({ publish });
+
+    await controller.publish(actor, "skill", "S-1");
+
+    expect(publish).toHaveBeenCalledWith(actor, "skill", "S-1");
+  });
+
+  it("下架动作把登录 actor/类型/id/原因透传服务层", async () => {
+    const withdraw = vi.fn(async () => resourceItem);
+    const controller = createController({ withdraw });
+
+    await controller.withdraw(actor, "skill", "S-1", { reason: "不再维护" });
+
+    expect(withdraw).toHaveBeenCalledWith(actor, "skill", "S-1", "不再维护");
+  });
 });
