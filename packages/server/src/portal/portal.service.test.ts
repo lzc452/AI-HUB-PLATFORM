@@ -1394,3 +1394,42 @@ describe("T-P3-028 精选专区批量成员链接字段", () => {
     expect(result.missing).toEqual(["missing"]);
   });
 });
+
+describe("T-P3-029 静态文档占位与文档签名数据面边界", () => {
+  it("已登记 about/updates 内容页透传仓储结果；缺失/未发布抛 CONTENT_PAGE_NOT_FOUND", async () => {
+    const aboutPage = {
+      pageKey: "about",
+      title: "关于",
+      bodyMarkdown: "",
+      summary: "介绍",
+      publishedAt: null,
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const repository = createRepository({
+      getContentPage: vi.fn(async (pageKey) =>
+        pageKey === "about" ? aboutPage : null,
+      ),
+    });
+    const service = new PortalService(repository);
+
+    await expect(service.doc("about")).resolves.toEqual(aboutPage);
+    await expect(service.doc("updates")).rejects.toThrow(
+      "PORTAL_CONTENT_PAGE_NOT_FOUND",
+    );
+    expect(repository.getContentPage).toHaveBeenCalledWith("about");
+    expect(repository.getContentPage).toHaveBeenCalledWith("updates");
+  });
+
+  it("服务层不提供文档签名读取方法，不投影签名/密钥/哈希字段", () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+    const methodNames = service as unknown as Record<string, unknown>;
+    for (const methodName of [
+      "skillSignature",
+      "getSignature",
+      "verifySignature",
+    ]) {
+      expect(methodNames).not.toHaveProperty(methodName);
+    }
+  });
+});

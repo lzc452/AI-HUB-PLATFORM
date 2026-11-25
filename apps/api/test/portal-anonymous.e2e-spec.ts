@@ -207,6 +207,26 @@ describe("Portal 公开读端点匿名访问", () => {
       .expect(404);
   });
 
+  it("签名端点未注册：文档签名无后端数据面，返回 404", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skills/getnote/versions/1.5.7/signature")
+      .expect(404);
+    expect(identityCalls).toHaveLength(0);
+  });
+
+  it("docs 未登记 pageKey 返回 404 占位，不推断页面已删除", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/docs/not-a-real-page")
+      .expect(404);
+  });
+
+  it("about/updates 为已登记文档占位，匿名可读取", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/docs/updates")
+      .expect(200);
+    expect(identityCalls).toHaveLength(0);
+  });
+
   it("携带有效会话时解析 actor 并返回个性化数据", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps")
