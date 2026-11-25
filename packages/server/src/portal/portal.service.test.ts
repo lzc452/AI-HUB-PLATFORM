@@ -163,6 +163,13 @@ function createRepository(
     listVersions: vi.fn(async () => []),
     listSkillFiles: vi.fn(async () => []),
     findSkillFile: vi.fn(async () => null),
+    listSkillPackages: vi.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    })),
+    getSkillPackage: vi.fn(async () => null),
     saveVersion: vi.fn(async () => undefined),
     transition: vi.fn(async (_actor, _type, _id, _from, to) => resource(to)),
     ...overrides,
@@ -1251,5 +1258,118 @@ describe("Portal 技能文件树清单与单文件预览", () => {
 
     expect(result.content).toBeNull();
     expect(storage.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("PortalService 专家包列表/详情/批量只读", () => {
+  const packageSummary = {
+    packageId: "P-1",
+    packageSlug: "tech-test-automation",
+    name: "测试自动化专家包",
+    summary: "覆盖测试自动化的技能集合",
+    ownerEmployeeId: "E-OWNER",
+    ownerName: "负责人",
+    skillCount: 1,
+  };
+
+  const packageDetail = {
+    ...packageSummary,
+    skills: [
+      {
+        skillId: resource("published").resourceId,
+        skillSlug: "doc-helper",
+        name: "文档助手",
+        summary: "帮助员工整理文档",
+        ownerEmployeeId: "E-OWNER",
+        ownerName: "负责人",
+      },
+    ],
+  };
+
+  it("列表查询输入原样透传给仓储分页读模型", async () => {
+    const repository = createRepository({
+      listSkillPackages: vi.fn(async () => ({
+        items: [packageSummary],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      })),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.skillPackages({
+      query: "测试",
+      sortBy: "name",
+      page: 2,
+      pageSize: 10,
+    });
+
+    expect(repository.listSkillPackages).toHaveBeenCalledWith({
+      query: "测试",
+      sortBy: "name",
+      page: 2,
+      pageSize: 10,
+    });
+    expect(result.total).toBe(1);
+    expect(result.items[0]?.packageSlug).toBe("tech-test-automation");
+  });
+
+  it("详情委托仓储；包不存在或未发布抛 NOT_FOUND", async () => {
+    const found = createRepository({
+      getSkillPackage: vi.fn(async () => packageDetail),
+    });
+    const foundService = new PortalService(found);
+    await expect(
+      foundService.skillPackage("tech-test-automation"),
+    ).resolves.toMatchObject({
+      packageSlug: "tech-test-automation",
+      skillCount: 1,
+    });
+
+    const missing = createRepository({
+      getSkillPackage: vi.fn(async () => null),
+    });
+    const missingService = new PortalService(missing);
+    await expect(
+      missingService.skillPackage("missing-package"),
+    ).rejects.toThrow("PORTAL_SKILL_PACKAGE_NOT_FOUND");
+  });
+
+  it("批量只读：命中项进 items，未命中/不可见进 missing，匿名 null actor 不降级", async () => {
+    const visible = resource("published");
+    const repository = createRepository({
+      findResourceById: vi.fn(async (_actor, _type, id) =>
+        id === "S-1" ? visible : null,
+      ),
+    });
+    const service = new PortalService(repository);
+
+    const result = await service.batchSkills(null, {
+      ids: ["S-1", "missing", "S-1", "  "],
+    });
+
+    expect(result.count).toBe(1);
+    expect(result.items).toEqual([visible]);
+    expect(result.missing).toEqual(["missing"]);
+    expect(repository.findResourceById).toHaveBeenCalledWith(
+      null,
+      "skill",
+      "S-1",
+    );
+    expect(repository.findResourceById).toHaveBeenCalledWith(
+      null,
+      "skill",
+      "missing",
+    );
+  });
+
+  it("批量空请求返回空信封，不触发仓储查询", async () => {
+    const repository = createRepository();
+    const service = new PortalService(repository);
+
+    const result = await service.batchSkills(null, { ids: [] });
+
+    expect(result).toEqual({ count: 0, items: [], missing: [] });
+    expect(repository.findResourceById).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsObject,
@@ -16,6 +18,8 @@ import type {
   PortalListSortBy,
   PortalNativeResourceType,
   PortalResourceType,
+  PortalSkillPackageInput,
+  PortalSkillPackageSortBy,
 } from "./portal.types.js";
 
 export class PortalApplicationDraftDetailDto {
@@ -280,6 +284,42 @@ export class PortalCommentsQueryDto {
   sort?: string;
 }
 
+/** 专家包列表查询；包表只有 name/summary/owner/status/时间列，无收藏/下载/评分/分类列。 */
+export class PortalSkillPackageQueryDto {
+  /** 关键词搜索，匹配名称/摘要。 */
+  @IsOptional()
+  @IsString()
+  q?: string;
+
+  /** 旧调用方别名：等价于 `q`，`q` 优先。 */
+  @IsOptional()
+  @IsString()
+  query?: string;
+
+  @IsOptional()
+  @IsIn(["latest", "updated_at", "name"])
+  sortBy?: PortalSkillPackageSortBy;
+
+  @IsOptional()
+  @IsString()
+  page?: string;
+
+  @IsOptional()
+  @IsString()
+  pageSize?: string;
+}
+
+/**
+ * 公开批量只读请求草案：按技能 resourceId 批量读取；不落请求体、不写库。
+ * 目标站请求键未在证据中留存，`ids` 为本机只读草案，待契约复核。
+ */
+export class PortalSkillBatchRequestDto {
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(100)
+  ids!: string[];
+}
+
 export type PortalCommentSort = "new" | null;
 
 export function toPortalCommentSort(
@@ -306,6 +346,18 @@ export function toPortalListInput(query: PortalListQueryDto): PortalListInput {
     ...(query.status === undefined ? {} : { status: query.status }),
     ...(category === undefined || category === "" ? {} : { category }),
     sortBy: query.sortBy ?? "score",
+    page: positiveInteger(query.page, 1),
+    pageSize: Math.min(positiveInteger(query.pageSize, 20), 100),
+  };
+}
+
+export function toPortalSkillPackageInput(
+  query: PortalSkillPackageQueryDto,
+): PortalSkillPackageInput {
+  const keyword = query.q ?? query.query;
+  return {
+    ...(keyword === undefined ? {} : { query: keyword }),
+    sortBy: query.sortBy ?? "latest",
     page: positiveInteger(query.page, 1),
     pageSize: Math.min(positiveInteger(query.pageSize, 20), 100),
   };

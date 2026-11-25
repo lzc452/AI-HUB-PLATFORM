@@ -14,6 +14,10 @@ import type {
   PortalResourceType,
   PortalResourceVersionItem,
   PortalSkillFileItem,
+  PortalSkillPackageDetail,
+  PortalSkillPackageInput,
+  PortalSkillPackageListResult,
+  PortalSkillPackageMember,
   PortalVersionInput,
 } from "./portal.types.js";
 import { audienceVisibilityCondition } from "../authorization/audience-visibility.js";
@@ -839,8 +843,14 @@ export class KyselyPortalRepository implements PortalRepository {
     );
   }
 
-  async listSkillPackages() {
-    const result = await sql<{
+  async listSkillPackages(
+    input: PortalSkillPackageInput,
+  ): Promise<PortalSkillPackageListResult> {
+    const offset = (input.page - 1) * input.pageSize;
+    const queryFilter = input.query?.trim() ?? "";
+    const order =
+      input.sortBy === "name" ? sql`p.name asc` : sql`p.updated_at desc`;
+    const rows = await sql<{
       packageId: string;
       packageSlug: string;
       name: string;
@@ -853,15 +863,29 @@ export class KyselyPortalRepository implements PortalRepository {
         p.name, p.summary, p.owner_employee_id as "ownerEmployeeId", e.display_name as "ownerName",
         (select count(*) from portal_skill_package_items i where i.skill_package_id = p.skill_package_id) as "skillCount"
       from portal_skill_packages p join employees e on e.employee_id = p.owner_employee_id
-      where p.status = 'published' order by p.updated_at desc
+      where p.status = 'published'
+        and (${queryFilter} = '' or p.name ilike ${`%${queryFilter}%`} or p.summary ilike ${`%${queryFilter}%`})
+      order by ${order} limit ${input.pageSize} offset ${offset}
     `.execute(this.database);
-    return result.rows.map((row) => ({
-      ...row,
-      skillCount: Number(row.skillCount),
-    }));
+    const totalResult = await sql<{ total: string | number }>`
+      select count(*) as total from portal_skill_packages p
+      where p.status = 'published'
+        and (${queryFilter} = '' or p.name ilike ${`%${queryFilter}%`} or p.summary ilike ${`%${queryFilter}%`})
+    `.execute(this.database);
+    return {
+      items: rows.rows.map((row) => ({
+        ...row,
+        skillCount: Number(row.skillCount),
+      })),
+      total: toNumber(totalResult.rows[0]?.total ?? 0),
+      page: input.page,
+      pageSize: input.pageSize,
+    };
   }
 
-  async getSkillPackage(packageSlug: string) {
+  async getSkillPackage(
+    packageSlug: string,
+  ): Promise<PortalSkillPackageDetail | null> {
     const result = await sql<{
       packageId: string;
       packageSlug: string;
@@ -869,7 +893,7 @@ export class KyselyPortalRepository implements PortalRepository {
       summary: string;
       ownerEmployeeId: string;
       ownerName: string;
-      skills: unknown;
+      skills: PortalSkillPackageMember[];
     }>`
       select p.skill_package_id as "packageId", p.package_slug as "packageSlug",
         p.name, p.summary, p.owner_employee_id as "ownerEmployeeId", e.display_name as "ownerName",
@@ -885,7 +909,9 @@ export class KyselyPortalRepository implements PortalRepository {
       where p.package_slug = ${packageSlug} and p.status = 'published'
       group by p.skill_package_id, e.display_name
     `.execute(this.database);
-    return result.rows[0] ?? null;
+    const row = result.rows[0];
+    if (row === undefined) return null;
+    return { ...row, skillCount: row.skills.length };
   }
 
   async listHunt(actor: ActorContext | null) {

@@ -67,6 +67,66 @@ export interface PortalListResult {
   pageSize: number;
 }
 
+/**
+ * 专家包列表排序：读模型可排序列只有名称与更新时间；
+ * 无收藏/下载/评分列，`score/stars/downloads/installs` 不登记到包列表白名单。
+ */
+export type PortalSkillPackageSortBy = "latest" | "updated_at" | "name";
+
+export interface PortalSkillPackageInput {
+  query?: string;
+  sortBy: PortalSkillPackageSortBy;
+  page: number;
+  pageSize: number;
+}
+
+export interface PortalSkillPackageSummary {
+  packageId: string;
+  packageSlug: string;
+  name: string;
+  summary: string;
+  ownerEmployeeId: string;
+  ownerName: string;
+  skillCount: number;
+}
+
+/** 包内成员技能；成员可见性由仓储 SQL 的 `skills.status = 'published'` 约束保留。 */
+export interface PortalSkillPackageMember {
+  skillId: string;
+  skillSlug: string;
+  name: string;
+  summary: string;
+  ownerEmployeeId: string;
+  ownerName: string;
+}
+
+export interface PortalSkillPackageDetail extends PortalSkillPackageSummary {
+  skills: PortalSkillPackageMember[];
+}
+
+export interface PortalSkillPackageListResult {
+  items: PortalSkillPackageSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * 公开批量只读请求：本机草案以技能 resourceId 列表为键。
+ * 目标请求体（slug/handle 组合）未在 REA 证据中留存（`request_body: false`），
+ * 待目标契约复核后再调整键名；本端点不落请求体、不写库。
+ */
+export interface PortalSkillBatchInput {
+  ids: string[];
+}
+
+/** 批量只读响应信封：`count` 恒等于 `items.length`，未命中/不可见键进 `missing`。 */
+export interface PortalSkillBatchResult {
+  count: number;
+  items: PortalResourceItem[];
+  missing: string[];
+}
+
 export interface PortalApplicationDraftDetail {
   resource: PortalResourceItem;
   applicationDraft: ApplicationDraft;
@@ -167,6 +227,12 @@ export interface PortalRepository {
     type: PortalResourceType,
     input: PortalListInput,
   ): Promise<PortalListResult>;
+  listSkillPackages(
+    input: PortalSkillPackageInput,
+  ): Promise<PortalSkillPackageListResult>;
+  getSkillPackage(
+    packageSlug: string,
+  ): Promise<PortalSkillPackageDetail | null>;
   findResource(
     actor: ActorContext | null,
     type: PortalResourceType,

@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -38,8 +39,10 @@ import {
   PortalListQueryDto,
   PortalCommentsQueryDto,
   PortalReviewRequestDto,
+  PortalSkillBatchRequestDto,
   PortalSkillFileQueryDto,
   PortalSkillFilesQueryDto,
+  PortalSkillPackageQueryDto,
   PortalWithdrawRequestDto,
   PortalApplicationDraftDetailDto,
   PortalHuntEntryDto,
@@ -47,6 +50,7 @@ import {
   toDashboardCommentQuery,
   toPortalCommentSort,
   toPortalListInput,
+  toPortalSkillPackageInput,
   toPortalVersionLabel,
 } from "./portal.dto.js";
 import { PortalService } from "./portal.service.js";
@@ -478,14 +482,28 @@ export class PortalController {
 
   @Get("skill-packages")
   @OptionalAuth()
-  skillPackages() {
-    return this.call(() => this.portal.skillPackages());
+  skillPackages(@Query() query: PortalSkillPackageQueryDto) {
+    return this.call(() =>
+      this.portal.skillPackages(toPortalSkillPackageInput(query)),
+    );
   }
 
   @Get("skill-packages/:packageSlug")
   @OptionalAuth()
   skillPackage(@Param("packageSlug") packageSlug: string) {
     return this.call(() => this.portal.skillPackage(packageSlug));
+  }
+
+  @Post("skills/batch")
+  @HttpCode(200)
+  @OptionalAuth()
+  batchSkills(
+    @CurrentActorOrNull() actor: ActorContext | undefined,
+    @Body() body: PortalSkillBatchRequestDto,
+  ) {
+    return this.call(() =>
+      this.portal.batchSkills(actor ?? null, { ids: body.ids }),
+    );
   }
 
   @Get("apps-hunt")

@@ -340,3 +340,77 @@ describe("PortalController 技能文件树委托", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe("PortalController 专家包列表/详情/批量只读", () => {
+  const packageSummary = {
+    packageId: "P-1",
+    packageSlug: "tech-test-automation",
+    name: "测试自动化专家包",
+    summary: "覆盖测试自动化的技能集合",
+    ownerEmployeeId: "E-OWNER",
+    ownerName: "负责人",
+    skillCount: 1,
+  };
+
+  it("列表查询归一化后透传给服务层分页读模型", async () => {
+    const skillPackages = vi.fn(async () => ({
+      items: [packageSummary],
+      total: 1,
+      page: 2,
+      pageSize: 10,
+    }));
+    const controller = createController({ skillPackages });
+
+    await controller.skillPackages({
+      q: "测试",
+      sortBy: "name",
+      page: "2",
+      pageSize: "10",
+    });
+
+    expect(skillPackages).toHaveBeenCalledWith({
+      query: "测试",
+      sortBy: "name",
+      page: 2,
+      pageSize: 10,
+    });
+  });
+
+  it("包详情委托 slug；NOT_FOUND 包装为 404", async () => {
+    const found = createController({
+      skillPackage: vi.fn(async () => ({
+        ...packageSummary,
+        skills: [],
+      })),
+    });
+    const result = await found.skillPackage("tech-test-automation");
+    expect(result).toMatchObject({ packageSlug: "tech-test-automation" });
+
+    const missing = createController({
+      skillPackage: vi.fn(async () => {
+        throw new Error("PORTAL_SKILL_PACKAGE_NOT_FOUND");
+      }),
+    });
+    await expect(
+      missing.skillPackage("missing-package"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("批量只读匿名以 null actor 透传 ids，信封原样返回", async () => {
+    const batchSkills = vi.fn(async () => ({
+      count: 1,
+      items: [],
+      missing: ["missing"],
+    }));
+    const controller = createController({ batchSkills });
+
+    const result = await controller.batchSkills(undefined, {
+      ids: ["S-1", "missing"],
+    });
+
+    expect(batchSkills).toHaveBeenCalledWith(null, {
+      ids: ["S-1", "missing"],
+    });
+    expect(result).toEqual({ count: 1, items: [], missing: ["missing"] });
+  });
+});

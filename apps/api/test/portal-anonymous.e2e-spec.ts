@@ -147,6 +147,39 @@ describe("Portal 公开读端点匿名访问", () => {
       });
   });
 
+  it("无凭据 GET 专家包列表返回 200 分页空态", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill-packages")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
+      });
+    expect(identityCalls).toHaveLength(0);
+  });
+
+  it("专家包详情不存在返回 404 ProblemDetails 信封", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill-packages/missing")
+      .expect(404)
+      .expect(({ body }) => {
+        expect(body.code).toBe("PORTAL_SKILL_PACKAGE_NOT_FOUND");
+        expect(body.status).toBe(404);
+      });
+  });
+
+  it("无凭据 POST 技能批量只读返回 count/items/missing 信封，不触发会话解析", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/skills/batch")
+      .send({ ids: ["S-1", "missing"] })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.count).toBe(1);
+        expect(body.missing).toEqual(["missing"]);
+        expect(Array.isArray(body.items)).toBe(true);
+      });
+    expect(identityCalls).toHaveLength(0);
+  });
+
   it("详情下不存在独立的推荐邻居子端点（边界 404）", async () => {
     await request(app.getHttpServer())
       .get("/internal/portal/apps/E-OWNER/my-app/recommendations")
@@ -430,7 +463,7 @@ async function createApp(
       };
     },
     async skillPackages() {
-      return [];
+      return { items: [], total: 0, page: 1, pageSize: 20 };
     },
     async skillFiles() {
       return {
@@ -546,6 +579,28 @@ async function createApp(
     },
     async departments() {
       return [];
+    },
+    async skillPackage(packageSlug: string) {
+      if (packageSlug === "missing")
+        throw new Error("PORTAL_SKILL_PACKAGE_NOT_FOUND");
+      return {
+        packageId: "P-1",
+        packageSlug,
+        name: "测试自动化专家包",
+        summary: "覆盖测试自动化的技能集合",
+        ownerEmployeeId: "E-OWNER",
+        ownerName: "负责人",
+        skillCount: 1,
+        skills: [],
+      };
+    },
+    async batchSkills(_actor: TestActor | null, input: { ids: string[] }) {
+      const missing = input.ids.filter((id) => id !== "S-1");
+      return {
+        count: input.ids.length - missing.length,
+        items: [],
+        missing,
+      };
     },
     async hunt() {
       return [];

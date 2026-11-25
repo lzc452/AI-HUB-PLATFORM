@@ -17,8 +17,11 @@ import type {
   PortalNativeDraftInput,
   PortalNativeResourceType,
   PortalResourceType,
+  PortalSkillBatchInput,
+  PortalSkillBatchResult,
   PortalSkillFileItem,
   PortalSkillFilePreview,
+  PortalSkillPackageInput,
   PortalVersionInput,
   PortalApplicationDraftDetail,
 } from "./portal.types.js";
@@ -121,7 +124,11 @@ export class PortalService {
         this.repository.listResources(actor, "plugin", this.featuredQuery()),
         this.repository.listResources(actor, "mcp", this.featuredQuery()),
         this.repository.listDepartments(actor),
-        this.repository.listSkillPackages(),
+        this.repository.listSkillPackages({
+          sortBy: "latest",
+          page: 1,
+          pageSize: 8,
+        }),
         this.repository.getContentPage("updates"),
       ]);
     return {
@@ -130,7 +137,7 @@ export class PortalService {
       plugins: plugins.items,
       mcps: mcps.items,
       departments: departments.slice(0, 8),
-      skillPackages: packages.slice(0, 8),
+      skillPackages: packages.items.slice(0, 8),
       updates,
     };
   }
@@ -660,14 +667,47 @@ export class PortalService {
     return { ...profile, applications };
   }
 
-  skillPackages() {
-    return this.repository.listSkillPackages();
+  skillPackages(input: PortalSkillPackageInput) {
+    return this.repository.listSkillPackages(input);
   }
 
   async skillPackage(packageSlug: string) {
     const value = await this.repository.getSkillPackage(packageSlug);
     if (value === null) throw new Error("PORTAL_SKILL_PACKAGE_NOT_FOUND");
     return value;
+  }
+
+  /**
+   * 公开批量只读：按技能 id 解析可见的 published 技能；未命中/不可见进 `missing`。
+   * 请求体不落盘、不写库；不扩展收藏/下载/评测等未观察字段。
+   */
+  async batchSkills(
+    actor: ActorContext | null,
+    input: PortalSkillBatchInput,
+  ): Promise<PortalSkillBatchResult> {
+    const requested = [
+      ...new Set(
+        input.ids.map((id) => id.trim()).filter((id) => id.length > 0),
+      ),
+    ];
+    const resolved = await Promise.all(
+      requested.map(async (id) => ({
+        id,
+        item: await this.repository.findResourceById(actor, "skill", id),
+      })),
+    );
+    const items = resolved
+      .filter(
+        (
+          entry,
+        ): entry is { id: string; item: NonNullable<typeof entry.item> } =>
+          entry.item !== null,
+      )
+      .map((entry) => entry.item);
+    const missing = resolved
+      .filter((entry) => entry.item === null)
+      .map((entry) => entry.id);
+    return { count: items.length, items, missing };
   }
 
   hunt(actor: ActorContext | null) {

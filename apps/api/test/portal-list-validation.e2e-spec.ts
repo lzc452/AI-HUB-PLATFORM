@@ -39,6 +39,50 @@ describe("T-P3-018 技能列表排序枚举边界", () => {
   });
 });
 
+describe("T-P3-027 专家包列表排序枚举与批量只读输入边界", () => {
+  let app: Awaited<ReturnType<typeof createApp>>;
+
+  beforeAll(async () => {
+    app = await createApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("包列表 score/downloads 等未登记排序值返回 400", async () => {
+    for (const sortBy of ["score", "downloads", "stars"]) {
+      await request(app.getHttpServer())
+        .get(`/internal/portal/skill-packages?sortBy=${sortBy}`)
+        .expect(400);
+    }
+  });
+
+  it("包列表合法 name 排序值在同一管道下放行（对照）", async () => {
+    await request(app.getHttpServer())
+      .get("/internal/portal/skill-packages?sortBy=name")
+      .expect(200);
+  });
+
+  it("批量只读 ids 非数组或元素非字符串返回 400", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/skills/batch")
+      .send({ ids: "S-1" })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post("/internal/portal/skills/batch")
+      .send({ ids: [1] })
+      .expect(400);
+  });
+
+  it("批量只读合法 ids 数组返回 200 空信封（对照）", async () => {
+    await request(app.getHttpServer())
+      .post("/internal/portal/skills/batch")
+      .send({ ids: ["S-1"] })
+      .expect(200);
+  });
+});
+
 async function createApp() {
   const identity = {
     async getActorContext(employeeId: string, sessionId: string) {
@@ -57,6 +101,12 @@ async function createApp() {
   const portal = {
     async list() {
       return { items: [], total: 0, page: 1, pageSize: 20 };
+    },
+    async skillPackages() {
+      return { items: [], total: 0, page: 1, pageSize: 20 };
+    },
+    async batchSkills() {
+      return { count: 0, items: [], missing: [] };
     },
   } as unknown as PortalService;
 
