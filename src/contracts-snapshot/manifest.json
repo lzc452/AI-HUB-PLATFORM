@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "kind": "contracts-snapshot",
+  "generatedAt": "2026-11-29T18:47:20.791Z",
+  "source": {
+    "repo": "AI-HUB-SERVER",
+    "sourcePath": "packages/contracts/src",
+    "branch": null,
+    "headCommit": null,
+    "note": "工作树尚无初始提交，版本指纹以逐文件 SHA256 与 masterFingerprint 为准"
+  },
+  "exports": {
+    "value": [
+      "ASSIGNABLE_ROLE_CODES",
+      "PERMISSIONS",
+      "hasAllPermissions",
+      "hasAnyPermission",
+      "hasPermission",
+      "permissionGroupLabel",
+      "permissionLabel",
+      "behaviorEventNames",
+      "validateBehaviorEventInput",
+      "DINGTALK_SSO_ERROR_CODES",
+      "LOGIN_ERROR_CODES"
+    ],
+    "type": [
+      "ProblemDetails",
+      "ApiErrorResponse",
+      "IdempotencyKey",
+      "IsoUtc",
+      "Nullable",
+      "PageResult",
+      "HealthSnapshot",
+      "ClaimedOutboxEvent",
+      "OutboxClaim",
+      "OutboxEventInput",
+      "OutboxStorePort",
+      "ActorContext",
+      "AuthorizationDecision",
+      "AuthorizationRequest",
+      "DepartmentSummary",
+      "EmployeeId",
+      "EmployeeSummary",
+      "PermissionCode",
+      "ResourceId",
+      "ApplicationId",
+      "ApplicationAdminKpis",
+      "ApplicationStatus",
+      "ApplicationVersion",
+      "ApplicationVersionId",
+      "ApplicationVersionInput",
+      "ApplicationVersionScanStatus",
+      "ApplicationOwnershipInput",
+      "DeliveryChannel",
+      "DeliveryConfig",
+      "ReviewDecision",
+      "ReviewQueueStatus",
+      "AiRiskDeclaration",
+      "AiRiskModelProvider",
+      "UploadKind",
+      "IconMode",
+      "ApplicationType",
+      "ApplicationIcon",
+      "FaqEntry",
+      "AudienceRule",
+      "DeliveryDraftItem",
+      "DeliveryTarget",
+      "ApplicationDraft",
+      "ApplicationDraftRecord",
+      "CategorySummary",
+      "CatalogEntry",
+      "CatalogHealthStatus",
+      "CatalogQuery",
+      "CatalogSort",
+      "PortalCategoryListResponse",
+      "RiskDescription",
+      "SaveRiskDescriptionInput",
+      "TrustLabel",
+      "CommentInput",
+      "CommentOutput",
+      "PaginatedResult",
+      "RatingInput",
+      "RatingOutput",
+      "ReportStatus",
+      "NotificationDeliveryStatus",
+      "NotificationInput",
+      "NotificationPayload",
+      "AnalyticsAggregateType",
+      "BehaviorEventInput",
+      "BehaviorEventName",
+      "BehaviorEventValidation",
+      "CreateDemandInput",
+      "DemandApplicationRole",
+      "DemandAttachment",
+      "DemandAudienceType",
+      "DemandCollaboratorRole",
+      "DemandClaimProposal",
+      "DemandClaimProposalInput",
+      "DemandClaimProposalStatus",
+      "DemandEntry",
+      "DemandListQuery",
+      "DemandPriorityInput",
+      "DemandPriorityLevel",
+      "DemandReportStatus",
+      "DemandStatus",
+      "ChallengeResponse",
+      "DingTalkSsoCompleteRequest",
+      "DingTalkSsoStartResponse",
+      "EncryptedLoginEnvelope",
+      "JwkPublicKey",
+      "LoginMethod",
+      "LoginOptions",
+      "LoginResponse",
+      "LoginSession",
+      "PasswordLoginRequest"
+    ]
+  },
+  "files": [
+    {
+      "path": "analytics.ts",
+      "sha256": "d2390492bc95ce552b2ec21905c370f59c034b9e9cd243dc886abcce2b38bd0d",
+      "size": 2143
+    },
+    {
+      "path": "application.ts",
+      "sha256": "c68d083ad4a41d7873499b87438021a85016d75707fae0dfd73c5e4688e8cd84",
+      "size": 4609
+    },
+    {
+      "path": "catalog.ts",
+      "sha256": "635f7f6f2a98d9d4ce1c7bef9d2301b02786eea675911d94daef8479f6adfb10",
+      "size": 2590
+    },
+    {
+      "path": "demand.ts",
+      "sha256": "e40188e8b452ad0acaf17c86921adcacd44011573154831c1ac20aaf901b4905",
+      "size": 3698
+    },
+    {
+      "path": "errors.ts",
+      "sha256": "c7ce5e651085bbc592371a60483e22f26dce088f500563f485151eab49cbe9d2",
+      "size": 236
+    },
+    {
+      "path": "identity.ts",
+      "sha256": "4656874d14b305ff141286a4a927c7f80d81fda6977f16f3883f66fdeae63b62",
+      "size": 10065
+    },
+    {
+      "path": "index.ts",
+      "sha256": "d1555085fcc424dad061e00a2620c7a3175b28201fdffee9354c07217d72fd33",
+      "size": 2629
+    },
+    {
+      "path": "interaction.ts",
+      "sha256": "d209d1fe2f72bec2be4381daf734284f6cc72af8ecfa86cd77de274ada97d5f3",
+      "size": 1402
+    },
+    {
+      "path": "login.ts",
+      "sha256": "5c5128f5a12ae7c70729b0c6ce2912e76cb4fe0f3084afcadb43f23f4638246b",
+      "size": 3973
+    },
+    {
+      "path": "notification.ts",
+      "sha256": "959ac382a54b24f16926b1d2d0d278ad17edc04d60c1c544e63bff44f810dce2",
+      "size": 403
+    },
+    {
+      "path": "outbox.ts",
+      "sha256": "90675be9bc2ade362eb3a6bdf8f4db0bb2950439882add64396f83339944b1e4",
+      "size": 1344
+    },
+    {
+      "path": "pagination.ts",
+      "sha256": "df52b8e366e69695ba105fb27e7774a5724fd111c3a2d7a3c2590af501721c9e",
+      "size": 406
+    },
+    {
+      "path": "problem-details.ts",
+      "sha256": "2539ed883a41229ae291cf7768e3572e47614881674d8b4d67a53ffb9ad7fde5",
+      "size": 366
+    },
+    {
+      "path": "system/health.ts",
+      "sha256": "66871aa72df7b4c72bb93829dd80cc751e55818bb6ae1d22858dce0a8696210c",
+      "size": 137
+    }
+  ],
+  "masterFingerprint": "6ff111b24b4d1eb87e7d23c71a8d2ae6fecab01aa12abd29b60896ce4d0e9799",
+  "excluded": [
+    "**/*.test.ts",
+    "**/*.d.ts"
+  ],
+  "destinations": [
+    {
+      "key": "platform",
+      "label": "PLATFORM（Console Web 仓库）",
+      "repoRelativeDir": "src/contracts-snapshot",
+      "manifestRelativePath": "src/contracts-snapshot/manifest.json"
+    },
+    {
+      "key": "portal",
+      "label": "PORTAL（门户仓库）",
+      "repoRelativeDir": "src/contracts-snapshot",
+      "manifestRelativePath": "src/contracts-snapshot/manifest.json"
+    }
+  ]
+}

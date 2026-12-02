@@ -9,11 +9,11 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 
 FROM workspace AS development
-CMD ["pnpm", "--filter", "@ai-hub/web", "dev", "--host", "0.0.0.0"]
+CMD ["pnpm", "dev", "--host", "0.0.0.0"]
 
 FROM workspace AS build
-RUN pnpm --filter @ai-hub/web build
+RUN pnpm build
 
 FROM nginx:1.29.4-alpine AS production
 COPY infra/docker/web.nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
+COPY --from=build /workspace/dist /usr/share/nginx/html

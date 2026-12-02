@@ -535,7 +535,7 @@
     <script>
       const storageKey = "ai-hub-processing-visualization-v2";
       const seedData = {
-        updatedAt: "2026-10-08",
+        updatedAt: "2026-12-02",
         phases: [
           {
             id: "product",
@@ -624,6 +624,7 @@
               "Phase 7 生产契约为本地验证通过",
               "真实双机部署、备份介质、恢复演练均未执行",
               "Rancher Desktop WSL 直连方案恢复 Docker Engine（Windows 管道 ACL 仍待修复）",
+              "2026-12-02 三端宿主开发监听与 18080 同域热更新网关已启动并验证",
             ],
           },
         ],
@@ -1787,8 +1788,30 @@
               "安装本地 Playwright；后端员工摘要富化 roleNames/lastLoginAt 并接通详情 Modal；新增反馈 scope=all/PATCH 与官方回复 UI；评分受控回显；自审与失败上传按钮状态修复；AppShell 侧边栏校准为 220/64 并重建镜像；design-pixel-matrix.mjs 对 21 张原 PNG 做 Header/Sidebar/图标带/Modal 逐像素测量并与 DOM 实测对照。",
             skip: "「原图 vs 实现」正文/图标字形逐像素 2px/1px 比对与原图 Modal 宽度基准留待图像可见会话或人工复核；Windows 管道 ACL 修复待用户非提权重启 Rancher Desktop。",
           },
+          {
+            id: "t-037",
+            phase: "ops",
+            status: "已完成",
+            title: "三端本地联调与开发实时热更新",
+            owner: "Codex",
+            start: "2026-12-02",
+            end: "2026-12-02",
+            progress:
+              "Portal 4173、Console 5173、API 3001、Worker 9464 与同域网关 18080 已运行；数据库迁移和演示数据检查通过，三端类型检查通过（Server 命中本地缓存）；门户员工登录/个人中心、控制台管理员登录/应用市场、双端 HMR 消息及 API/Worker 自动重启验证通过。",
+            problem:
+              "启动时容器引擎未运行；既有一键脚本使用静态前端及非监听后端；Console 首次预编译耗时较长，首次门户登录遇到 API 重启导致的 502；仍有 React key 与 Ant Design 开发警告。",
+            solution:
+              "启动 Rancher Desktop，仅恢复 ai-hub-local 依赖并保留数据；使用现有 dev 命令和临时 Nginx 热更新覆盖层，保持 PUBLIC_ORIGIN 与 18080 一致；预热后复测登录成功，文件时间戳触发验证前后源码哈希一致。",
+            skip: "未执行全量业务回归；沿用本地栈文件上传关闭及模型上游 mock 地址配置，未验证上传、真实模型和外部 SSO；证据位于 AI-HUB-SERVER/.tmp/dev-live-20261202/。",
+          },
         ],
         events: [
+          {
+            date: "2026-12-02",
+            phase: "ops",
+            title: "三端本地联调与实时热更新启动",
+            body: "恢复 Rancher Desktop 与 ai-hub-local 基础依赖；Portal/Console 运行 Vite，API/Worker 运行 dev 监听；18080 临时网关转发开发服务并支持 WebSocket。数据库迁移、演示数据检查、三端类型检查、双端浏览器登录、HMR 消息及后端自动重启均通过；保留既有前端警告与上传/真实模型验证缺口。证据见 AI-HUB-SERVER/.tmp/dev-live-20261202/。",
+          },
           {
             date: "2026-10-08",
             phase: "dev",

@@ -1,24 +1,27 @@
 # AI Hub 平台
 
-AI Hub Platform 是一个 pnpm monorepo，包含 React Web 应用、NestJS API 和 NestJS outbox worker 三个可部署应用，以模块化单体架构共享多个包。支持的运行环境为 Node.js >18；Node.js 24.15.0 是仓库、CI 与容器镜像的基础版本。
+本仓为 AI Hub Console 前端（React SPA，部署在 `/console/` 路径）。后端 API 与 outbox worker、数据库迁移、种子数据与容器编排均在独立的 `AI-HUB-SERVER` 仓，不在本仓范围内。支持的运行环境为 Node.js >18；Node.js 24.15.0 是仓库与 CI 的基础版本，包管理器经 corepack 使用 `pnpm@10.34.5`。
 
 ## 开发
 
-```powershell
-corepack pnpm install --frozen-lockfile
-corepack pnpm verify
-docker pull node:24.15.0-bookworm-slim
-docker compose -f compose.yaml -f compose.dev.yaml up -d --build --wait --wait-timeout 600
-```
-
-开发应用地址为 `http://127.0.0.1:8080`。
-开发环境的 Compose API 会自动执行 `pnpm init:dev`（数据库迁移 + 演示账号 + 业务演示数据）。可初始化数据包括：系统角色与分析指标定义（随迁移自动写入）、演示组织与账号（4 个部门、2 个账号）、业务演示数据（示例应用、需求、评论、通知与分析行为事件，仅用于本地联调）。如需为已迁移的数据库手动补充种子数据，请运行：
+### 安装 / 验证 / 构建
 
 ```powershell
-corepack pnpm init:dev
+# 安装依赖
+corepack pnpm@10.34.5 install --frozen-lockfile
+
+# 本地门禁：契约快照校验、类型、lint、测试、构建与产物校验
+corepack pnpm@10.34.5 verify:local
+
+# 仅构建（产物输出到 dist/）
+corepack pnpm@10.34.5 build
 ```
 
-生产环境初始化：部署时在容器外针对生产 `DATABASE_URL` 一次性执行 `corepack pnpm init:production`（仅数据库迁移，不写入任何演示或业务数据）。
+本地联调启动 Vite 开发服务器：`corepack pnpm@10.34.5 dev`，`/internal` 请求代理到本机 API `127.0.0.1:3001`。
+
+### 本地统一栈入口
+
+三仓本地联调经 AI-HUB-SERVER 统一网关访问，Console 入口为 `http://127.0.0.1:18080/console/`。本机 8080 被既有 `deploy/sso-keycloak` 占用（禁止触碰），**8080 未验收，不得写成 8080 已通过**。三仓统一的安装、初始化、启动、登录、评测与停止步骤见 [AI-HUB-SERVER 本地统一栈运行手册](../AI-HUB-SERVER/docs/runbooks/local-stack-runbook.md)。
 
 以下凭据仅用于本地开发与测试，严禁在生产环境使用。V1 仅分发 `employee` 与 `super_admin` 两种角色；其余预置角色（如 `application_admin`、`demand_operator`、`organization_admin`）保留定义但不实施分发：
 
@@ -27,8 +30,7 @@ corepack pnpm init:dev
 | `DEMO-EMPLOYEE`    | `employee`    | `Demo-Employee-2026!`   |
 | `DEMO-SUPER-ADMIN` | `super_admin` | `Demo-SuperAdmin-2026!` |
 
-使用 Windows VPN HTTP 代理时，请在首次拉取前将 Rancher Desktop 的容器代理配置为 `http://host.rancher-desktop.internal:7897`（而不是 `127.0.0.1:7897`）。原因与完整启动检查请参见 [Windows Docker Compose 指南](docs/development/windows-docker-compose.md)。
-同一套 Compose 工作流在 Windows、macOS 与 Linux 上均可通过 Rancher Desktop、Docker Desktop 或其他基于 Linux 容器的引擎运行；完整的初始化与 Codex 配置检查请参见[跨设备开发指南](docs/development/cross-device-development.md)。
+完整演示账号口径见 `../AI-HUB-SERVER/docs/local-demo-data.md`。
 
 ## GitHub 交付工作流
 

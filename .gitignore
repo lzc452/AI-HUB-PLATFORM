@@ -19,8 +19,6 @@ dist/
 .workbuddy/
 .claude/
 
-# 运行时存储（上传文件 / 生成资产），非源码，不入库
-apps/api/.storage/
 # 一次性验证脚本与可复现的重型产物（截图/日志不入库，脚本可重新生成）
 tmp/
 .verify/**/*.png
@@ -29,8 +27,6 @@ tmp/
 # 一次性浏览器抓取与沙箱验证设施
 .playwright-mcp/
 .t6/
-/packages/server/vitest.local.config.*
-/packages/database/.tmp-vitest.config.mjs
 
 # AI 工具内部状态（与 .workbuddy/、.claude/ 一致，不入库）
 .workbuddy-ai/

@@ -2,8 +2,8 @@
 
 参考稿：
 
-- [innovation.png](packages/ui/src/innovation.png)
-- [innovationDetail.png](packages/ui/src/innovationDetail.png)
+- [创新广场.png](docs/ui-design/reference/创新广场.png)
+- [创新广场-详情.png](docs/ui-design/reference/创新广场-详情.png)
 
 ## 视口
 
